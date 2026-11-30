@@ -10,7 +10,7 @@ import pytest
 import json
 from flask import url_for
 from sqlalchemy import desc
-from unittest.mock import patch
+from unittest.mock import ANY, patch
 
 from ..auth.bearer import decode_token, encode_token
 from ..auth.forms import ResetPasswordForm
@@ -23,6 +23,7 @@ from ..auth.app import (
 from ..auth.models import User, LoginHistory
 from ..auth.tasks import anonymize_removed_users
 from ..app import ResponseError, db
+from ..sync.interfaces import WorkspaceRole
 from ..sync.models import Project, ProjectRole
 from . import (
     test_workspace_id,
@@ -1433,8 +1434,10 @@ def test_add_user_limits(client):
         "workspace_id": test_workspace_id,
     }
     with patch.object(
-        client.application.ws_handler, "check_limits", return_value=ResponseError()
-    ):
+        client.application.extensions["mergin"]["limits"],
+        "can_add_workspace_member",
+        return_value=ResponseError(),
+    ) as limits_check:
         assert client.post("/v2/users", json=data).status_code == 401
         login(client, "user", "user")
         assert client.post("/v2/users", json=data).status_code == 403
@@ -1451,6 +1454,7 @@ def test_add_user_limits(client):
         resp = client.post("/v2/users", json=data)
         assert resp.status_code == 422
         assert resp.json["code"] == "BaseError"
+        limits_check.assert_called_with(ANY, WorkspaceRole.READER, data["email"])
     with patch(
         "mergin.sync.workspace.GlobalWorkspace.has_pending_invitation",
         return_value=True,

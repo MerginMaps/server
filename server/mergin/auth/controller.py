@@ -40,9 +40,10 @@ from ..app import db
 from ..audit import emit
 from ..audit.listeners import actor_context, request_context
 from .events import AuthEventType
+from ..sync.limits import workspace_member_limits
 from ..sync.models import Project
 from ..sync.permissions import can_add_users
-from ..sync.utils import check_limits, files_size
+from ..sync.utils import files_size
 
 
 EMAIL_CONFIRMATION_EXPIRATION = 12 * 3600
@@ -709,7 +710,7 @@ def get_user_info():
 
 @auth_required
 @can_add_users
-@check_limits
+@workspace_member_limits
 def create_user():
     """Create new user"""
     username = request.json.get(
