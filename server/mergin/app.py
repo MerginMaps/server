@@ -158,6 +158,7 @@ def create_app(public_keys: List[str] = None) -> Flask:
     from .auth import auth_required, decode_token, register as register_auth
     from .auth.models import User
     from .sync.app import register as register_sync
+    from .sync.limits import NoLimits
     from .sync.project_handler import ProjectHandler
     from .sync.utils import get_blacklisted_dirs, get_blacklisted_files
     from .sync.workspace import GlobalWorkspaceHandler
@@ -437,6 +438,7 @@ def create_app(public_keys: List[str] = None) -> Flask:
     # we need to register default handler to be accessible within app
     application.ws_handler = GlobalWorkspaceHandler()
     application.project_handler = ProjectHandler()
+    application.extensions["mergin"] = {"limits": NoLimits()}
 
     # append config route with settings from app.config needed by clients
     if public_keys:
