@@ -2085,6 +2085,58 @@ def test_optimize_storage(app, client, diff_project, monkeypatch):
     assert os.path.exists(optimize_v4)
 
 
+def test_optimizable_files(diff_project):
+    """Test search of full gpkg versions which can be restored from basefile + diffs"""
+    base_file_id = (
+        ProjectFilePath.query.filter_by(project_id=diff_project.id, path="base.gpkg")
+        .first()
+        .id
+    )
+
+    diffs = {
+        fd.version: fd.location
+        for fd in FileDiff.query.filter_by(file_path_id=base_file_id, rank=0)
+    }
+    v4 = ("v4/base.gpkg", diffs[4])
+    v6 = ("v6/base.gpkg", diffs[6])
+
+    # latest state (v10): base.gpkg is removed, test.gpkg has no diffs
+    assert FileHistory.optimizable_files(diff_project) == []
+
+    # pretend project is in state where base.gpkg still existed (v8)
+    diff_project.latest_version = 8
+    ProjectVersion.query.filter_by(project_id=diff_project.id, name=9).delete()
+    ProjectVersion.query.filter_by(project_id=diff_project.id, name=10).delete()
+    db.session.commit()
+    diff_project.cache_latest_files()
+
+    # v1, v3 are creates, v5 is forced update (no diff), v7 is the latest file version
+    result = FileHistory.optimizable_files(diff_project)
+    assert len(result) == 2
+    assert set(result) == {v4, v6}
+
+    # history after the latest version is ignored, latest file version is then v6
+    diff_project.latest_version = 6
+    db.session.commit()
+    diff_project.cache_latest_files()
+    assert FileHistory.optimizable_files(diff_project) == [v4]
+
+    # mimic file re-creation in v5 - v4 then belongs to previous file lifecycle
+    diff_project.latest_version = 8
+    db.session.commit()
+    diff_project.cache_latest_files()
+    FileHistory.query.filter_by(
+        file_path_id=base_file_id, project_version_name=5
+    ).update({"change": PushChangeType.CREATE.value})
+    db.session.commit()
+    assert FileHistory.optimizable_files(diff_project) == [v6]
+
+    # missing latest files cache - nothing to optimize
+    diff_project.latest_project_files.file_history_ids = None
+    db.session.commit()
+    assert FileHistory.optimizable_files(diff_project) == []
+
+
 def test_file_diffs_chain(diff_project):
     # file test.gpkg was added only in v9, and then left intact
     file_id = (
