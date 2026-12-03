@@ -2535,6 +2535,114 @@ def add_project_version(project, changes, version=None):
     return pv
 
 
+def test_project_version_multiple_changes_integrity(client):
+    """Project version with many file changes links each change to its own file, diff basefile and latest files"""
+    project = Project.query.filter_by(
+        name=test_project, workspace_id=test_workspace_id
+    ).first()
+    original_files = {f.path: f for f in project.files}
+    paths = [f"multi_{i}.gpkg" for i in range(5)]
+
+    def file_meta(path: str, size: int) -> dict:
+        return {
+            "path": path,
+            "size": size,
+            "checksum": hashlib.sha1(path.encode()).hexdigest(),
+        }
+
+    # files get different sizes so a mismatch between file paths and their history is detectable
+    pv_added = add_project_version(
+        project, {"added": [file_meta(p, 100 + i) for i, p in enumerate(paths)]}
+    )
+    pv_updated = add_project_version(
+        project,
+        {
+            "updated": [
+                {
+                    **file_meta(p, 200 + i),
+                    "diff": file_meta(f"{p}-diff-{uuid.uuid4()}", 10 + i),
+                }
+                for i, p in enumerate(paths)
+            ]
+        },
+    )
+
+    added = {fh.path: fh for fh in pv_added.changes.all()}
+    updated = pv_updated.changes.all()
+    assert len(updated) == len(paths)
+    for fh in updated:
+        assert fh.change == PushChangeType.UPDATE_DIFF.value
+        assert fh.diff.basefile_id == added[fh.path].id
+        assert fh.diff.file_path_id == fh.file_path_id
+        assert fh.diff.size == 10 + paths.index(fh.path)
+
+    files = {f.path: f for f in project.files}
+    assert set(files) == set(original_files) | set(paths)
+    for i, path in enumerate(paths):
+        assert files[path].size == 200 + i
+        assert files[path].diff.path.startswith(f"{path}-diff-")
+    assert project.disk_usage == sum(f.size for f in files.values())
+    assert pv_updated.project_size == project.disk_usage
+
+    # removed files are dropped from latest files, re-added file reuses its file path
+    add_project_version(
+        project, {"removed": [file_meta(p, 200 + i) for i, p in enumerate(paths)]}
+    )
+    assert {f.path for f in project.files} == set(original_files)
+    pv_readded = add_project_version(project, {"added": [file_meta(paths[0], 300)]})
+    readded = pv_readded.changes.one()
+    assert readded.file_path_id == added[paths[0]].file_path_id
+    assert project.disk_usage == sum(f.size for f in project.files)
+
+
+def test_project_files_cache(client):
+    """Project files are reused only while latest file history ids are the same"""
+    project = Project.query.filter_by(
+        name=test_project, workspace_id=test_workspace_id
+    ).first()
+    original_files = project.files
+    original_paths = {f.path for f in original_files}
+    assert original_files
+
+    # altering returned objects does not affect next call
+    original_files[0].size = -1
+    original_files[0].path = "altered"
+    original_files.clear()
+    assert {f.path for f in project.files} == original_paths
+    assert all(f.size >= 0 for f in project.files)
+
+    # files are updated with a new version even in the same project instance
+    new_file = {"path": "cache_test.txt", "size": 10, "checksum": "abc"}
+    pv = ProjectVersion(
+        project,
+        project.next_version(),
+        project.creator_id,
+        files_changes_from_upload(
+            {"added": [new_file]}, location_dir=f"v{project.next_version()}"
+        ),
+        ip="127.0.0.1",
+    )
+    db.session.add(pv)
+    assert {f.path for f in project.files} == original_paths | {"cache_test.txt"}
+
+    # rollback restores file history ids and thus files
+    db.session.rollback()
+    assert {f.path for f in project.files} == original_paths
+
+    # files are recalculated when cached ids are reset
+    project.latest_project_files.file_history_ids = None
+    db.session.commit()
+    assert {f.path for f in project.files} == original_paths
+
+    # removing a file is reflected
+    removed = next(iter(original_paths))
+    add_project_version(
+        project,
+        {"removed": [{"path": removed, "size": 0, "checksum": ""}]},
+    )
+    assert {f.path for f in project.files} == original_paths - {removed}
+
+
 def test_project_version_integrity(client):
     # changes with an upload
     # create transaction and upload chunks

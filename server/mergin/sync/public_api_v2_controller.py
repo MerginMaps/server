@@ -312,12 +312,8 @@ def create_project_version(id):
         ).response(422)
 
     # Check user data limit
-    updated_files = list(
-        filter(
-            lambda i: i.path in [f["path"] for f in to_be_updated_files],
-            project.files,
-        )
-    )
+    updated_paths = set(f["path"] for f in to_be_updated_files)
+    updated_files = [file for file in project.files if file.path in updated_paths]
     additional_disk_usage = (
         sum(file["size"] for file in to_be_added_files + to_be_updated_files)
         - sum(file.size for file in updated_files)
