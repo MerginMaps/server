@@ -225,34 +225,19 @@ class Project(db.Model):
         if self.latest_project_files.file_history_ids is None:
             self.cache_latest_files()
 
-        if not self.latest_project_files.file_history_ids:
+        file_history_ids = self.latest_project_files.file_history_ids
+        if not file_history_ids:
             return []
 
-        query = f"""
-            WITH files_ids AS (
-                SELECT
-                    unnest(file_history_ids) AS fh_id
-                FROM latest_project_files
-                WHERE project_id = :project_id
-            )
-            SELECT
-                fp.path,
-                fh.size,
-                fh.location,
-                fh.checksum,
-                pv.created AS mtime,
-                fd.path as diff_path,
-                fd.size as diff_size,
-                fd.checksum as diff_checksum,
-                fd.location as diff_location
-            FROM files_ids
-            LEFT OUTER JOIN file_history fh ON fh.id = files_ids.fh_id
-            LEFT OUTER JOIN project_file_path fp ON fp.id = fh.file_path_id
-            LEFT OUTER JOIN project_version pv ON pv.id = fh.version_id
-            LEFT OUTER JOIN file_diff fd ON fd.file_path_id = fh.file_path_id AND fd.version = fh.project_version_name and fd.rank = 0;
-        """
-        params = {"project_id": self.id}
-        files = [
+        # files are fully defined by (immutable) file history records, so rows can be reused while ids are the same
+        cache_key = frozenset(file_history_ids)
+        cached_key, rows = getattr(self, "_files_rows_cache", (None, None))
+        if cached_key != cache_key:
+            rows = self._fetch_files_rows(list(file_history_ids))
+            self._files_rows_cache = (cache_key, rows)  # pylint: disable=W0201
+
+        # always return new objects so callers can not alter cached data
+        return [
             ProjectFile(
                 path=row.path,
                 size=row.size,
@@ -270,9 +255,34 @@ class Project(db.Model):
                     else None
                 ),
             )
-            for row in db.session.execute(text(query), params).fetchall()
+            for row in rows
         ]
-        return files
+
+    @staticmethod
+    def _fetch_files_rows(file_history_ids: List[int]) -> list:
+        """Fetch files metadata for given file history ids"""
+        query = f"""
+            WITH files_ids AS (
+                SELECT unnest(CAST(:file_history_ids AS bigint[])) AS fh_id
+            )
+            SELECT
+                fp.path,
+                fh.size,
+                fh.location,
+                fh.checksum,
+                pv.created AS mtime,
+                fd.path as diff_path,
+                fd.size as diff_size,
+                fd.checksum as diff_checksum,
+                fd.location as diff_location
+            FROM files_ids
+            LEFT OUTER JOIN file_history fh ON fh.id = files_ids.fh_id
+            LEFT OUTER JOIN project_file_path fp ON fp.id = fh.file_path_id
+            LEFT OUTER JOIN project_version pv ON pv.id = fh.version_id
+            LEFT OUTER JOIN file_diff fd ON fd.file_path_id = fh.file_path_id AND fd.version = fh.project_version_name and fd.rank = 0;
+        """
+        params = {"file_history_ids": file_history_ids}
+        return db.session.execute(text(query), params).fetchall()
 
     def sync_failed(self, client, error_type, error_details, user_id):
         """Commit failed attempt to sync failure history table"""
@@ -685,6 +695,7 @@ class FileHistory(db.Model):
         change: PushChangeType,
         diff: dict = None,
         version_name: int = None,
+        basefile: Optional[FileHistory] = None,
     ):
         self.file = file
         self.size = size
@@ -694,7 +705,8 @@ class FileHistory(db.Model):
         self.project_version_name = version_name
 
         if diff is not None:
-            basefile = FileHistory.get_basefile(file.id, version_name)
+            if basefile is None:
+                basefile = FileHistory.get_basefile(file.id, version_name)
             diff_file = FileDiff(
                 basefile=basefile,
                 path=diff.get("path"),
@@ -922,17 +934,29 @@ class FileHistory(db.Model):
     @classmethod
     def get_basefile(cls, file_path_id: int, version: int) -> Optional[FileHistory]:
         """Get basefile (start of file diffable history) for diff file change at some version"""
-        return (
-            cls.query.filter_by(file_path_id=file_path_id)
-            .filter(
+        return cls.get_basefiles([file_path_id], version).get(file_path_id)
+
+    @classmethod
+    def get_basefiles(
+        cls, file_path_ids: List[int], version: int
+    ) -> Dict[int, FileHistory]:
+        """Get basefiles for multiple files at some version in a single query, mapped by file path id"""
+        if not file_path_ids:
+            return {}
+
+        basefiles = (
+            cls.query.filter(
+                cls.file_path_id.in_(file_path_ids),
                 cls.project_version_name < version,
                 cls.change.in_(
                     [PushChangeType.CREATE.value, PushChangeType.UPDATE.value]
                 ),
             )
-            .order_by(desc(cls.project_version_name))
-            .first()
+            .distinct(cls.file_path_id)
+            .order_by(cls.file_path_id, desc(cls.project_version_name))
+            .all()
         )
+        return {fh.file_path_id: fh for fh in basefiles}
 
     @classmethod
     def optimizable_files(cls, project: Project) -> List[Tuple[str, str]]:
@@ -1634,10 +1658,11 @@ class ProjectVersion(db.Model):
         self.device_id = device_id
 
         latest_files_map = {
-            fh.path: fh.id
-            for fh in FileHistory.query.filter(
-                FileHistory.id.in_(self.project.get_latest_files_cache())
-            ).all()
+            row.path: row.id
+            for row in db.session.query(FileHistory.id, ProjectFilePath.path)
+            .join(ProjectFilePath, FileHistory.file_path_id == ProjectFilePath.id)
+            .filter(FileHistory.id.in_(self.project.get_latest_files_cache()))
+            .all()
         }
 
         changed_files_paths = set(change.path for change in changes)
@@ -1647,33 +1672,47 @@ class ProjectVersion(db.Model):
             .filter(ProjectFilePath.path.in_(changed_files_paths))
             .all()
         }
+        basefiles_map = FileHistory.get_basefiles(
+            [
+                existing_files_map[item.path].id
+                for item in changes
+                if item.change is PushChangeType.UPDATE_DIFF
+                and item.diff
+                and item.path in existing_files_map
+            ],
+            self.name,
+        )
+
+        # flush all rows at once so the ORM batches the inserts instead of a round trip per file
+        files_history = []
         for item in changes:
             # get existing DB file reference or create a new one (for added files)
-            db_file = existing_files_map.get(
-                item.path, ProjectFilePath(self.project_id, item.path)
-            )
+            db_file = existing_files_map.get(item.path)
+            if db_file is None:
+                db_file = ProjectFilePath(self.project_id, item.path)
+                existing_files_map[item.path] = db_file
+            has_diff = item.change is PushChangeType.UPDATE_DIFF and item.diff
             fh = FileHistory(
                 file=db_file,
                 size=item.size,
                 checksum=item.checksum,
                 location=item.location,
-                diff=(
-                    asdict(item.diff)
-                    if (item.change is PushChangeType.UPDATE_DIFF and item.diff)
-                    else None
-                ),
+                diff=asdict(item.diff) if has_diff else None,
                 change=item.change,
                 version_name=self.name,
+                basefile=basefiles_map.get(db_file.id) if has_diff else None,
             )
             fh.version = self
             fh.project_version_name = self.name
             db.session.add(fh)
-            db.session.flush()
+            files_history.append((item, fh))
+        db.session.flush()
 
+        for item, fh in files_history:
             if item.change is PushChangeType.DELETE:
-                latest_files_map.pop(fh.path, None)
+                latest_files_map.pop(item.path, None)
             else:
-                latest_files_map[fh.path] = fh.id
+                latest_files_map[item.path] = fh.id
 
         # cache changes data json for version checkpoints
         # rank 0 is for all changes from start to current version
@@ -1701,9 +1740,7 @@ class ProjectVersion(db.Model):
         # update cached values in project and push to transaction buffer so that self.files is up-to-date
         self.project.latest_project_files.file_history_ids = latest_files_map.values()
         db.session.flush()
-        self.project.disk_usage = (
-            sum(f.size for f in self.project.files) if self.project.files else 0
-        )
+        self.project.disk_usage = sum(f.size for f in self.project.files)
         self.project.latest_version = self.name
         self.project.tags = self.resolve_tags()
         self.project_size = self.project.disk_usage
