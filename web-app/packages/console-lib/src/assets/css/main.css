@@ -1,0 +1,148 @@
+/*
+Copyright (C) Lutra Consulting Limited
+
+SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-MerginMaps-Commercial
+*/
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+@import 'tailwindcss';
+@import '@nuxt/ui';
+
+/*
+ * Imported by apps as `@mergin/console-lib/main.css`. Tailwind runs in the app,
+ * which scans its own sources automatically; console-lib components are
+ * registered here (path relative to this file).
+ */
+@source '../../';
+
+/*
+ * Mergin Maps console theme, ported from @mergin/lib PrimeVue theme
+ * (packages/lib/src/assets/sass/themes/mm-theme-light/_variables.scss).
+ *
+ * Palettes (50-950) are built around the lib colors, marked with "lib:".
+ * They are mapped to Nuxt UI semantic colors in the app vite.config.ts:
+ *   primary   -> grass     secondary -> forest    neutral -> night
+ *   success   -> grass     error     -> negative
+ *   warning   -> sun       info      -> ocean
+ */
+@theme static {
+  --font-sans: 'Inter', sans-serif;
+
+  /* lib: grass #73D19C (primary), positive #C0EBCF */
+  --color-grass-50: #f0fbf4;
+  --color-grass-100: #dbf5e4;
+  --color-grass-200: #c0ebcf;
+  --color-grass-300: #95ddb3;
+  --color-grass-400: #73d19c;
+  --color-grass-500: #4cb97e;
+  --color-grass-600: #389865;
+  --color-grass-700: #2f7a53;
+  --color-grass-800: #296144;
+  --color-grass-900: #23503a;
+  --color-grass-950: #102c1f;
+
+  /* lib: forest #004C45 (primary dark / text) */
+  --color-forest-50: #ecf8f6;
+  --color-forest-100: #cdeee8;
+  --color-forest-200: #9fdcd2;
+  --color-forest-300: #68c3b5;
+  --color-forest-400: #3aa596;
+  --color-forest-500: #1f897b;
+  --color-forest-600: #136f64;
+  --color-forest-700: #0b5b52;
+  --color-forest-800: #004c45;
+  --color-forest-900: #003a35;
+  --color-forest-950: #002421;
+
+  /* lib: secondary-gray #E2E2E2, medium-gray #A0A3A5,
+          dark-gray #41464C, night #12181F (text color) */
+  --color-night-50: #f7f8f8;
+  --color-night-100: #eef0f0;
+  --color-night-200: #e2e2e2;
+  --color-night-300: #c8cacb;
+  --color-night-400: #a0a3a5;
+  --color-night-500: #7a7e81;
+  --color-night-600: #5a5f64;
+  --color-night-700: #41464c;
+  --color-night-800: #2a3036;
+  --color-night-900: #12181f;
+  --color-night-950: #0a0e13;
+
+  /* lib: negative-light #FFF0ED, negative #F0C4BC, red #FF4032, grape #5A2740 */
+  --color-negative-50: #fff0ed;
+  --color-negative-100: #fde2dc;
+  --color-negative-200: #f0c4bc;
+  --color-negative-300: #fb9c8f;
+  --color-negative-400: #ff6e60;
+  --color-negative-500: #ff4032;
+  --color-negative-600: #e2291d;
+  --color-negative-700: #b81f22;
+  --color-negative-800: #86222f;
+  --color-negative-900: #5a2740;
+  --color-negative-950: #3a1829;
+
+  /* lib: sand #FFF4E2, warning #F7DDAF, sun #F4CB46, earth #4D2A24 */
+  --color-sun-50: #fff4e2;
+  --color-sun-100: #fbe9c8;
+  --color-sun-200: #f7ddaf;
+  --color-sun-300: #f6d27a;
+  --color-sun-400: #f4cb46;
+  --color-sun-500: #d99a17;
+  --color-sun-600: #b87a12;
+  --color-sun-700: #8f5a14;
+  --color-sun-800: #6b4119;
+  --color-sun-900: #4d2a24;
+  --color-sun-950: #2e1814;
+
+  /* lib: informative #BEDAF0, sky #A6CBF4, deep-ocean #1C324A */
+  --color-ocean-50: #f0f6fd;
+  --color-ocean-100: #dcebfa;
+  --color-ocean-200: #bedaf0;
+  --color-ocean-300: #a6cbf4;
+  --color-ocean-400: #6fa6e6;
+  --color-ocean-500: #3f82d1;
+  --color-ocean-600: #2d68b3;
+  --color-ocean-700: #275391;
+  --color-ocean-800: #234370;
+  --color-ocean-900: #1c324a;
+  --color-ocean-950: #111f30;
+
+  /* lib colors by their original names, e.g. `bg-sand`, `text-grape` */
+  --color-grass: var(--color-grass-400);
+  --color-positive: var(--color-grass-200);
+  --color-forest: var(--color-forest-800);
+  --color-night: var(--color-night-900);
+  --color-dark-gray: var(--color-night-700);
+  --color-medium-gray: var(--color-night-400);
+  --color-secondary-gray: var(--color-night-200);
+  --color-negative: var(--color-negative-200);
+  --color-negative-light: var(--color-negative-50);
+  --color-grape: var(--color-negative-900);
+  --color-sand: var(--color-sun-50);
+  --color-sun: var(--color-sun-400);
+  --color-earth: var(--color-sun-900);
+  --color-informative: var(--color-ocean-200);
+  --color-deep-ocean: var(--color-ocean-900);
+  --color-light-green: #eff5f3;
+  --color-medium-green: #b7cdc4;
+  --color-dark-green: #6e9991;
+  --color-sunset: #ffb673;
+  --color-field: #9bd1a9;
+  --color-purple: #ccbdf5;
+  --color-rose: #ffbabc;
+  --color-sky: var(--color-ocean-300);
+}
+
+:root {
+  --ui-primary: var(--ui-color-primary-400);
+  --ui-secondary: var(--ui-color-secondary-800);
+  --ui-radius: 0.5rem;
+
+  /* lib: surface-ground */
+  --ui-bg-muted: var(--color-light-green);
+}
+
+.dark {
+  --ui-primary: var(--ui-color-primary-400);
+  --ui-secondary: var(--ui-color-secondary-300);
+}

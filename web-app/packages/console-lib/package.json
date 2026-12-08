@@ -1,0 +1,58 @@
+{
+  "name": "@mergin/console-lib",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "files": [
+    "dist",
+    "types",
+    "src/assets/css"
+  ],
+  "main": "dist/console-lib.js",
+  "module": "dist/console-lib.js",
+  "types": "types/main.d.ts",
+  "exports": {
+    ".": {
+      "types": "./types/main.d.ts",
+      "import": "./dist/console-lib.js"
+    },
+    "./main.css": "./src/assets/css/main.css"
+  },
+  "scripts": {
+    "build:watch": "vue-demi-switch 3 && npm-run-all -p build:lib:watch build:types:watch",
+    "build:lib": "vue-demi-switch 3 && yarn clean:types:temp && vite build --mode development",
+    "build:lib:prod": "vue-demi-switch 3 && yarn clean:types:temp && vite build",
+    "build:lib:watch": "vue-demi-switch 3 && yarn clean:types:temp && vite build --mode development --watch",
+    "build:lib:all": "vue-demi-switch 3 && yarn build:lib && yarn build:types",
+    "build:lib:all:prod": "vue-demi-switch 3 && yarn build:lib:prod",
+    "build:types": "vue-demi-switch 3 && yarn clean:types && (vue-tsc --declaration --emitDeclarationOnly || true) && tsc-alias",
+    "build:types:watch": "vue-demi-switch 3 && yarn build:types && (concurrently \"vue-tsc --watch\" \"tsc-alias -w\")",
+    "clean": "yarn clean:lib && yarn clean:types",
+    "clean:lib": "rimraf ./dist",
+    "clean:types:temp": "rimraf ./**/*.vue.ts",
+    "clean:types": "rimraf ./types ./tsconfig.tsbuildinfo && yarn clean:types:temp",
+    "link:register": "yarn link",
+    "link:unregister": "yarn unlink || true",
+    "lint": "eslint . --ext .js,.vue,.ts"
+  },
+  "dependencies": {
+    "@vueuse/core": "^14",
+    "axios": "^0.34.0",
+    "file-saver": "^2.0.5",
+    "universal-cookie": "^7.2.2"
+  },
+  "peerDependencies": {
+    "@mergin/lib": "*",
+    "@nuxt/ui": "^4.13.1",
+    "pinia": ">=2.x",
+    "vue": "3.x",
+    "vue-router": "^4.6"
+  },
+  "devDependencies": {
+    "@nuxt/ui": "^4.13.1",
+    "@types/node": "^22",
+    "pinia": "^2.1.7",
+    "vue": "3.5.12",
+    "vue-router": "^4.6"
+  }
+}
