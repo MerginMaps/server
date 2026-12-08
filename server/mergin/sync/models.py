@@ -934,6 +934,61 @@ class FileHistory(db.Model):
             .first()
         )
 
+    @classmethod
+    def optimizable_files(cls, project: Project) -> List[Tuple[str, str]]:
+        """Find full file versions which can be recreated from basefile + diffs, hence candidates for storage optimization.
+
+        These are UPDATE_DIFF changes (with corresponding rank 0 diff) of files present in the latest project version,
+        within the current file lifecycle (since the last create/delete), excluding the latest file version itself.
+
+        Returns list of tuples (file location, diff location), both relative to the project directory.
+        """
+        # latest files cache should exist for any active project, if not, rather skip
+        if (
+            not project.latest_project_files
+            or project.latest_project_files.file_history_ids is None
+        ):
+            return []
+
+        query = """
+            WITH latest_ids AS (
+                SELECT unnest(file_history_ids) AS fh_id
+                FROM latest_project_files
+                WHERE project_id = :project_id
+            ), latest_files AS (
+                SELECT fh.file_path_id, fh.location
+                FROM latest_ids
+                JOIN file_history fh ON fh.id = latest_ids.fh_id
+            ), boundary AS (
+                -- start of the current file lifecycle (the most recent create/delete)
+                SELECT fh.file_path_id, max(fh.project_version_name) AS since
+                FROM file_history fh
+                JOIN latest_files lf ON lf.file_path_id = fh.file_path_id
+                WHERE
+                    fh.project_version_name <= :latest_version
+                    AND fh.change IN ('create', 'delete')
+                GROUP BY fh.file_path_id
+            )
+            SELECT
+                fh.location,
+                fd.location AS diff_location
+            FROM file_history fh
+            JOIN latest_files lf ON lf.file_path_id = fh.file_path_id
+            JOIN file_diff fd ON fd.file_path_id = fh.file_path_id AND fd.version = fh.project_version_name AND fd.rank = 0
+            LEFT OUTER JOIN boundary b ON b.file_path_id = fh.file_path_id
+            WHERE
+                fh.change = 'update_diff'
+                -- skip the latest file version (high chance of being used)
+                AND fh.location != lf.location
+                AND fh.project_version_name <= :latest_version
+                AND fh.project_version_name >= COALESCE(b.since, 1);
+        """
+        params = {"project_id": project.id, "latest_version": project.latest_version}
+        return [
+            (row.location, row.diff_location)
+            for row in db.session.execute(text(query), params).fetchall()
+        ]
+
 
 class FileDiff(db.Model):
     """File diffs related to versioned files, also contain higher order (rank) merged diffs"""

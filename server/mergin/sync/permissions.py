@@ -2,13 +2,13 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-MerginMaps-Commercial
 
-import os
 from functools import wraps
 from typing import Optional
-from flask import abort, current_app
+from flask import abort, current_app, g, request
 from flask_login import current_user
 from sqlalchemy import or_
 
+from .interfaces import WorkspaceRole
 from .utils import is_valid_uuid
 from ..app import db
 from ..auth.models import User
@@ -192,6 +192,24 @@ def is_active_workspace(workspace):
     return workspace.is_active or is_admin
 
 
+def can_add_users(f):
+    """Decorator to return 403 unless current user can add users with the requested role to the workspace in request body, passed on in g.workspace"""
+
+    @wraps(f)
+    def wrapper(*args, **kwargs):
+        workspace = current_app.ws_handler.get(request.json.get("workspace_id"))
+        if not (workspace and workspace.can_add_users(current_user)):
+            abort(403)
+        if request.json["role"] == WorkspaceRole.OWNER.value and not (
+            workspace.user_has_permissions(current_user, "owner")
+        ):
+            abort(403)
+        g.workspace = workspace
+        return f(*args, **kwargs)
+
+    return wrapper
+
+
 def require_project(ws, project_name, permission) -> Project:
     workspace = current_app.ws_handler.get_by_name(ws)
     if not workspace:
@@ -205,6 +223,8 @@ def require_project(ws, project_name, permission) -> Project:
         .first_or_404()
     )
     if not permission.check(project, current_user):
+        if current_user.is_anonymous:
+            abort(401)
         abort(403, "You do not have permissions for this project")
     return project
 
@@ -220,7 +240,7 @@ def require_project_by_uuid(
         permission (ProjectPermissions): The permission level required to access the project.
         scheduled (bool, optional): If ``True``, bypasses the check for projects marked for deletion.
         expose (bool, optional): Controls security disclosure behavior on permission failure.
-            - If `True`: Returns 403 Forbidden (reveals project exists but access is denied).
+            - If `True`: Returns 403 Forbidden, or 401 to anonymous user (reveals project exists but access is denied).
             - If `False`: Returns 404 Not Found (hides project existence for security).
             Standard is that reading results in 404, while writing results in 403
     """
@@ -243,6 +263,8 @@ def require_project_by_uuid(
     if not is_active_workspace(workspace):
         abort(404, "Workspace doesn't exist")
     if not permission.check(project, current_user):
+        if current_user.is_anonymous:
+            abort(401)
         abort(403, "You do not have permissions for this project")
 
     return project

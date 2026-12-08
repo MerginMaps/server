@@ -6,7 +6,7 @@ import os
 from connexion import NoContent
 from sqlalchemy import func, desc, asc
 from sqlalchemy.sql.operators import is_
-from flask import request, current_app, jsonify, abort, render_template, session
+from flask import request, current_app, jsonify, abort, render_template, session, g
 from flask_login import login_user, logout_user, current_user
 from flask_wtf.csrf import generate_csrf
 
@@ -40,7 +40,9 @@ from ..app import db
 from ..audit import emit
 from ..audit.listeners import actor_context, request_context
 from .events import AuthEventType
+from ..sync.limits import workspace_member_limits
 from ..sync.models import Project
+from ..sync.permissions import can_add_users
 from ..sync.utils import files_size
 
 
@@ -707,12 +709,10 @@ def get_user_info():
 
 
 @auth_required
+@can_add_users
+@workspace_member_limits
 def create_user():
     """Create new user"""
-    workspace = current_app.ws_handler.get(request.json.get("workspace_id"))
-    if not (workspace and workspace.can_add_users(current_user)):
-        abort(403)
-
     username = request.json.get(
         "username", User.generate_username(request.json["email"])
     )
@@ -723,6 +723,9 @@ def create_user():
     form.username.data = username
     if not form.validate():
         return jsonify(form.errors), 400
+
+    if g.workspace.has_pending_invitation(form.email.data):
+        abort(409, "This email already has a pending invitation")
 
     db.session.info["audit_user_creation_source"] = "api"
     user = User.create(

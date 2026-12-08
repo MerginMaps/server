@@ -87,33 +87,20 @@ def optimize_storage(project_id):
     if not project:
         return
 
-    for f in project.files:
-        f_history = FileHistory.changes(project.id, f.path, 1, project.latest_version)
-        if not f_history:
+    project_dir = project.storage.project_dir
+    for file_location, diff_location in FileHistory.optimizable_files(project):
+        file_path = os.path.join(project_dir, file_location)
+        # already removed
+        if not os.path.exists(file_path):
             continue
 
-        for item in f_history:
-            # no diffs, it is a basefile for geodiff
-            if not item.diff_file:
-                continue
+        # skip cleanup if missing corresponding diff file - this should never happen but in case of some inconsistency keep full gpkg on disk
+        if not os.path.exists(os.path.join(project_dir, diff_location)):
+            continue
 
-            # skip the latest file version (high chance of being used)
-            if item.location == f.location:
-                continue
-
-            # already removed
-            if not os.path.exists(item.abs_path):
-                continue
-
-            # skip cleanup if missing corresponding diff file - this should never happen but in case of some inconsistency keep full gpkg on disk
-            if not os.path.exists(
-                os.path.join(project.storage.project_dir, item.diff_file.location)
-            ):
-                continue
-
-            age = time.time() - os.path.getmtime(item.abs_path)
-            if age > Configuration.FILE_EXPIRATION:
-                move_to_tmp(item.abs_path)
+        age = time.time() - os.path.getmtime(file_path)
+        if age > Configuration.FILE_EXPIRATION:
+            move_to_tmp(file_path)
 
 
 @celery.task
