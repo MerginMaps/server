@@ -4,7 +4,7 @@
 
 import json
 import shutil
-from typing import List
+from typing import List, Optional
 import pysqlite3
 import uuid
 import math
@@ -17,7 +17,7 @@ from dateutil.tz import tzlocal
 from pygeodiff import GeoDiff
 from sqlalchemy import create_engine, text
 
-from ..auth.models import User
+from ..auth.models import ConsolePermission, ConsolePermissionLevel, User
 from ..sync.utils import generate_location, generate_checksum
 from ..sync.models import (
     Project,
@@ -73,27 +73,30 @@ def clean_db() -> None:
     db.session.commit()
 
 
-def add_user(username="random", password="random", is_admin=False) -> User:
-    """Helper function to create not-privileged user.
+def add_user(
+    username="random", password="random", console_permission: Optional[str] = None
+) -> User:
+    """Helper function to create user, by default without console permission.
     Associated user workspace is created with db hook.
 
     :param username: username
-    :type username: str
     :param password: password
-    :type password: str
-    :param is_admin: whether user is mergin admin
-    :type is_admin: bool
+    :param console_permission: console permission of user, "read" or "write"
     :returns: User
     """
     user = User(
         username=username,
         passwd=password,
-        is_admin=is_admin,
         email=f"{username}@mergin.com",
     )
     user.active = True
     user.verified_email = True
     db.session.add(user)
+    db.session.flush()
+    if console_permission:
+        db.session.add(
+            ConsolePermission(user.id, ConsolePermissionLevel(console_permission))
+        )
     db.session.commit()
     return user
 
@@ -146,6 +149,16 @@ def login_as_admin(client):
     login(client, "mergin", "ilovemergin")
 
 
+def login_to_console(client, username, password):
+    """Sign in to console app with test client of console app"""
+    resp = client.post(
+        "/console/login",
+        data=json.dumps({"login": username, "password": password}),
+        headers=json_headers,
+    )
+    assert resp.status_code == 200, resp.data
+
+
 class Response:
     """Simple mock of requests.response object."""
 
@@ -178,7 +191,7 @@ def initialize():
         shutil.rmtree(proj_dir)
 
     # add default user/super admin
-    user = add_user(DEFAULT_USER[0], DEFAULT_USER[1], is_admin=True)
+    user = add_user(DEFAULT_USER[0], DEFAULT_USER[1], console_permission="write")
     workspace = create_workspace()
     # add default tests project for later use
     project_params = {

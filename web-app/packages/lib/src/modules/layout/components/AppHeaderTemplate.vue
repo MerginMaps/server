@@ -179,6 +179,10 @@ export default defineComponent({
     },
     helpMenuItems: {
       type: Array as PropType<MenuItem[]>
+    },
+    /** custom sign out (e.g. admin console), default is sign out from main app */
+    logoutAction: {
+      type: Function as PropType<() => Promise<void>>
     }
   },
   setup() {
@@ -275,7 +279,7 @@ export default defineComponent({
 
     async logout() {
       try {
-        await this.logoutUser()
+        await (this.logoutAction ?? this.logoutUser)()
         if (this.$route.path === '/') {
           location.reload()
         } else {

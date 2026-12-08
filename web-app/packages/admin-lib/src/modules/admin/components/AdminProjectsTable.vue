@@ -109,7 +109,10 @@ SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-MerginMaps-Commercial
 
           <PColumn>
             <template #body="{ data }">
-              <div class="justify-center px-0" v-if="data.removed_at">
+              <div
+                class="justify-center px-0"
+                v-if="data.removed_at && canWriteConsole"
+              >
                 <div class="flex align-items-center gap-1">
                   <PButton
                     label="Restore"
@@ -207,7 +210,7 @@ export default defineComponent({
     }
   },
   computed: {
-    ...mapState(useAdminStore, ['projects']),
+    ...mapState(useAdminStore, ['projects', 'canWriteConsole']),
     headers(): TableDataHeader[] {
       const cols: TableDataHeader[] = []
       if (this.showNamespace) {
@@ -268,7 +271,7 @@ export default defineComponent({
     projectRoute(data) {
       return {
         name: AdminRoutes.PROJECT,
-        params: { namespace: data.workspace, projectName: data.name }
+        params: { id: data.id }
       }
     },
 

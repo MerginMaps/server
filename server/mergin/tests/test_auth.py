@@ -478,61 +478,6 @@ def test_deactivated_user_session_rejected(client):
 
 
 # user registration tests
-test_user_reg_data = [
-    ("test@test.com", "#pwd1234", 201),  # success
-    (
-        "test@test.com",
-        "#pwd1234",
-        201,
-    ),  # tests with upper case, but user does not exist
-    (
-        "test2@test.com",
-        "#pwd1234",
-        201,
-    ),  # tests with upper case, but user does not exist
-    ("test.com", "#pwd1234", 400),  # invalid email
-    ("admin@example.com", "#pwd1234", 201),  # some random admin with diff email,
-    (
-        " tests@test.com  ",
-        "#pwd1234",
-        201,
-    ),  # tests with blank spaces, whitespace to be removed
-    (
-        " mergin@mergin.com  ",
-        "#pwd1234",
-        400,
-    ),  # tests with blank spaces, but email already exists
-    (
-        " merGIN@mergin.com  ",
-        "#pwd1234",
-        400,
-    ),  # tests with upper case, but email already exists
-    (" mergin@mergin.com  ", "#pwd123", 400),  # invalid password
-    (
-        "verylonglonglonglonglonglonglongemail@lutra-consulting.co.uk",
-        "#pwd1234",
-        201,
-    ),  # long local part, second-level domain, dash in domain
-    ("us.er@mergin.com", "#pwd1234", 201),  # dot is allowed
-    ("us er@mergin.com", "#pwd1234", 400),  # space is disallowed
-    ("test@gmaiñ.com", "#pwd1234", 400),  # non-ASCII character in the domain
-]
-
-
-@pytest.mark.parametrize("email,pwd,expected", test_user_reg_data)
-def test_user_register(client, email, pwd, expected):
-    login_as_admin(client)
-    url = url_for("/.mergin_auth_controller_register_user")
-    data = {"email": email, "password": pwd, "confirm": pwd}
-    resp = client.post(url, data=json.dumps(data), headers=json_headers)
-    assert resp.status_code == expected
-    if expected == 201:
-        user = User.query.filter_by(email=email.strip()).first()
-        assert user
-        assert user.active
-        assert not user.verified_email  # awaits user confirmation
-
-
 def test_confirm_email(app, client):
     user = User.query.filter_by(username="mergin").first()
     token = generate_confirmation_token(
@@ -622,9 +567,7 @@ def test_confirm_password(app, client):
     assert resp.status_code == 404
 
     # add inactive user
-    user = User(
-        username="tests", passwd="testuser", is_admin=True, email="tests@mergin.com"
-    )
+    user = User(username="tests", passwd="testuser", email="tests@mergin.com")
     user.active = False
     db.session.add(user)
     token = generate_password_reset_token(app, user)
@@ -795,7 +738,6 @@ def test_change_password(client):
     user = User(
         username=username,
         passwd=old_password,
-        is_admin=True,
         email="user_test@mergin.com",
     )
     user.active = True
@@ -852,32 +794,6 @@ def test_change_password(client):
         headers=json_headers,
     )
     assert resp.status_code == 200
-
-
-def test_remove_user(client):
-    """Test force removal of user by admin"""
-    login_as_admin(client)
-    user = add_user("tests", "tests")
-
-    resp = client.delete(
-        url_for("/.mergin_auth_controller_delete_user", username=user.username)
-    )
-    assert resp.status_code == 204
-    assert not User.query.filter_by(username="tests").count()
-    assert user.username.startswith("deleted_") and not user.active
-
-    resp = client.delete(
-        url_for("/.mergin_auth_controller_delete_user", username="tests")
-    )
-    assert resp.status_code == 404
-
-    # try to login but user should not be found
-    resp = client.post(
-        url_for("/.mergin_auth_controller_login"),
-        data=json.dumps({"login": "tests", "password": "tests"}),
-        headers=json_headers,
-    )
-    assert resp.status_code == 401
 
 
 # login tests: success, success with email login, invalid password, missing password, wrong headers
@@ -959,57 +875,11 @@ def test_api_user_profile(client):
     assert resp.status_code == 200
     assert resp.json["username"] == "mergin"
     assert resp.json["organisations"] == {
-        test_workspace_name: "owner"
-    }  # default workspace
+        test_workspace_name: "admin"
+    }  # default workspace, console writer is its admin
     # tests legacy properties are in response
     for key in ["storage", "storage_limit", "disk_usage"]:
         assert key in resp.json
-
-
-def test_update_user(client, monkeypatch):
-    login_as_admin(client)
-    user = User.query.filter_by(username="mergin").first()
-    data = {"active": True, "is_admin": True}
-    resp = client.patch(
-        url_for("/.mergin_auth_controller_update_user", username=user.username),
-        data=json.dumps(data),
-        headers=json_headers,
-    )
-    assert resp.status_code == 200
-    assert user.active
-    assert user.is_admin
-
-    monkeypatch.setitem(
-        client.application.config, "ENABLE_SUPERADMIN_ASSIGNMENT", False
-    )
-    data = {"active": False, "is_admin": False}
-    resp = client.patch(
-        url_for("/.mergin_auth_controller_update_user", username=user.username),
-        data=json.dumps(data),
-        headers=json_headers,
-    )
-    assert resp.status_code == 400
-    assert user.active
-    data = {"active": False}
-    resp = client.patch(
-        url_for("/.mergin_auth_controller_update_user", username=user.username),
-        data=json.dumps(data),
-        headers=json_headers,
-    )
-    assert resp.status_code == 200
-    assert not user.active
-
-    monkeypatch.setitem(client.application.config, "ENABLE_SUPERADMIN_ASSIGNMENT", True)
-    user.is_admin = False
-    db.session.add(user)
-    db.session.commit()
-    resp = client.patch(
-        url_for("/.mergin_auth_controller_update_user", username=user.username),
-        data=json.dumps(data),
-        headers=json_headers,
-    )
-    # user is deactivated, so session is rejected before permission check
-    assert resp.status_code == 401
 
 
 def test_update_user_profile(client):
@@ -1017,7 +887,7 @@ def test_update_user_profile(client):
     user = User.query.filter_by(username="mergin").first()
     user.verified_email = True
 
-    user2 = User("tests", "m@m.com", "testspass", False)
+    user2 = User("tests", "m@m.com", "testspass")
     db.session.add(user2)
     db.session.commit()
     assert user.profile.receive_notifications
@@ -1170,7 +1040,7 @@ def test_csrf_refresh_token(client):
 
 
 def test_close_user_account(client):
-    """Test closing user account via public API call and admin actions to enable/ban user"""
+    """Test closing user account via public API call (console actions are tested in test_console)"""
     username = "alice"
     user = add_user(username, "pwd")
     login(client, username, "pwd")
@@ -1190,53 +1060,6 @@ def test_close_user_account(client):
     )
 
     login_as_admin(client)
-    # email is still occupied
-    data = {
-        "username": user.username + "_new",
-        "email": user.email,
-        "password": "Pwd123###",
-        "confirm": "Pwd123###",
-    }
-    assert (
-        client.post(
-            url_for("/.mergin_auth_controller_register_user"),
-            data=json.dumps(data),
-            headers=json_headers,
-        ).status_code
-        == 400
-    )
-
-    resp = client.get(
-        url_for("/.mergin_auth_controller_get_user", username=user.username)
-    )
-    assert resp.json["scheduled_removal"]
-
-    # admin can re-enable account
-    resp = client.patch(
-        url_for("/.mergin_auth_controller_update_user", username=user.username),
-        data=json.dumps({"active": True}),
-        headers=json_headers,
-    )
-    assert resp.status_code == 200
-    assert user.active is True
-    assert not user.inactive_since
-    # admin can ban user
-    resp = client.patch(
-        url_for("/.mergin_auth_controller_update_user", username=user.username),
-        data=json.dumps({"active": False}),
-        headers=json_headers,
-    )
-    assert resp.status_code == 200
-    assert user.active is False
-    assert not user.inactive_since
-    # admin can force delete user
-    resp = client.delete(
-        url_for("/.mergin_auth_controller_delete_user", username=username)
-    )
-    assert resp.status_code == 204
-    assert not User.query.filter_by(username=username).first()
-    assert user.username.startswith("deleted_") and not user.active
-
     user = User.query.filter_by(username=DEFAULT_USER[0]).first()
     # check default project
     project = Project.query.filter_by(workspace_id=test_workspace_id).first()
@@ -1269,49 +1092,6 @@ def test_close_user_account(client):
     assert User.query.count() == users_number
 
 
-def test_paginate_users(client):
-    """Test admin paginate user endpoint"""
-    add_user("alice", "tests")  # 2
-    add_user("bob", "tests")  # 3
-    # username starts 'deleted_' but is active -> should be listed
-    deleted_active = add_user("deleted_active", "tests")  # 4
-    # user is inactive but username does not start 'deleted_' -> should be listed
-    user_inactive = add_user("user_inactive", "user_inactive")  # 5
-    user_inactive.active = False
-    db.session.commit()
-    # username starts 'deleted_' and is inactive -> should not be listed
-    deleted_inactive = add_user("deleted_inactive", "deleted_inactive")  # not listed
-    deleted_inactive.active = False
-    db.session.commit()
-    login(client, *DEFAULT_USER)
-    url = "/app/admin/users?page=1&per_page=10"
-    # get 5 users (default + 5 new added - 1 deleted & inactive)
-    resp = client.get(url)
-    list_of_usernames = [user["username"] for user in resp.json["items"]]
-    assert resp.json["count"] == 5
-    assert resp.json["items"][0]["username"] == "mergin"
-    assert user_inactive.username in list_of_usernames
-    assert deleted_active.username in list_of_usernames
-    assert deleted_inactive.username not in list_of_usernames
-    # order by username
-    resp = client.get(url + "&order_by=username")
-    assert resp.json["count"] == 5
-    assert resp.json["items"][0]["username"] == "alice"
-    # exact match with username
-    resp = client.get(url + "&like=bob")
-    assert resp.json["count"] == 1
-    assert resp.json["items"][0]["username"] == "bob"
-    # ilike search with email
-    resp = client.get(url + "&like=@mergin.com")
-    assert resp.json["count"] == 5
-    # exact search by email
-    resp = client.get(url + "&like=alice@mergin.com")
-    assert resp.json["count"] == 1
-    assert resp.json["items"][0]["username"] == "alice"
-    # invalid paging
-    assert client.get("/app/admin/users?page=2&per_page=10").status_code == 404
-
-
 def test_user_info(client):
     """Test user profile of logged-in user"""
     login(client, *DEFAULT_USER)
@@ -1326,22 +1106,6 @@ def test_user_info(client):
 
 
 # login tests: success, success with email login, invalid password, missing password, not admin user
-test_admin_login_data = [
-    ({"login": "mergin", "password": "ilovemergin"}, 200),
-    ({"login": "mergin@mergin.com", "password": "ilovemergin"}, 200),
-    ({"login": "mergin", "password": "ilovemergi"}, 401),
-    ({"login": "mergin"}, 400),
-    ({"login": "user", "password": "user"}, 403),
-]
-
-
-@pytest.mark.parametrize("data,expected", test_admin_login_data)
-def test_admin_login(client, data, expected):
-    add_user("user", "user")
-    resp = client.post("/app/admin/login", data=json.dumps(data), headers=json_headers)
-    assert resp.status_code == expected
-
-
 def test_update_project_v2(client):
     project = Project.query.filter_by(
         workspace_id=test_workspace_id, name=test_project
@@ -1375,8 +1139,13 @@ def test_add_user_owner_role(client):
         resp = client.post("/v2/users", json={**data, "role": "admin"})
         assert resp.status_code == 201
 
+    # console writer is admin (not owner) of global workspace
     login_as_admin(client)
     resp = client.post("/v2/users", json={**data, "email": "test2@test.com"})
+    assert resp.status_code == 403
+    resp = client.post(
+        "/v2/users", json={**data, "email": "test2@test.com", "role": "admin"}
+    )
     assert resp.status_code == 201
 
 
@@ -1504,39 +1273,6 @@ def test_username_generation(client):
     # test username with crazy long int suffix
     user = add_user("testuser13120931904")
     assert User.generate_username("Testuser@example.com") == "testuser13120931905"
-
-
-def test_server_usage(client):
-    """Test server usage endpoint"""
-    login_as_admin(client)
-    workspace = create_workspace()
-    init_project = Project.query.filter_by(workspace_id=workspace.id).first()
-    user = add_user()
-    admin = User.query.filter_by(username="mergin").first()
-    # create new project
-    project = create_project("project", workspace, admin)
-    project.set_role(user.id, ProjectRole.READER)
-    db.session.commit()
-    upload_file_to_project(project, "test.txt", client)
-    resp = client.get("/app/admin/usage")
-    assert resp.status_code == 200
-    assert resp.json["users"] == 2
-    assert resp.json["workspaces"] == 1
-    assert resp.json["projects"] == 2
-    assert resp.json["storage"] == project.disk_usage + init_project.disk_usage
-    assert resp.json["active_monthly_contributors"] == 1
-    assert resp.json["editors"] == 1
-    project.set_role(user.id, ProjectRole.EDITOR)
-    db.session.commit()
-    resp = client.get("/app/admin/usage")
-    assert resp.json["editors"] == 2
-    user.inactivate()
-    user.anonymize()
-    project.delete()
-    resp = client.get("/app/admin/usage")
-    assert resp.json["editors"] == 1
-    assert resp.json["users"] == 1
-    assert resp.json["projects"] == 1
 
 
 user_data = [

@@ -69,8 +69,9 @@ $ pipenv run pre-commit run --all-files
 # initialize DB
 $ export FLASK_APP=application; export COLLECT_STATISTICS=0
 $ pipenv run flask init-db
-# create admin user
-$ pipenv run flask user create admin topsecret --is-admin --email admin@example.com
+# create admin user with access to admin console
+$ pipenv run flask user create admin topsecret --email admin@example.com
+$ pipenv run flask console add admin --permission write
 # create (non admin) user
 $ pipenv run flask user create user topsecret --email user@example.com
 
@@ -123,7 +124,8 @@ sudo chown 901:999 projects
 
 # init db and create user
 docker exec -it merginmaps-server flask init-db
-docker exec -it merginmaps-server flask user create admin topsecret --is-admin --email admin@example.com
+docker exec -it merginmaps-server flask user create admin topsecret --email admin@example.com
+docker exec -it merginmaps-server flask console add admin --permission write
 ```
 
 To check if application is running, you can use following mand to verify you installation:

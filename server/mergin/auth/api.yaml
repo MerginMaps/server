@@ -8,8 +8,6 @@ servers:
 tags:
   - name: user
     description: Mergin user
-  - name: admin
-    description: For mergin admin
   - name: public
     description: Public API
 paths:
@@ -121,218 +119,6 @@ paths:
                     example: true
         "401":
           $ref: "#/components/responses/UnauthorizedError"
-  /app/admin/users:
-    get:
-      tags:
-        - user
-        - admin
-      summary: List of paginated users based on filters
-      description: List of paginated users with optional filters and sort
-      operationId: mergin.auth.controller.get_paginated_users
-      parameters:
-        - name: page
-          in: query
-          description: Page number
-          required: false
-          schema:
-            type: integer
-            default: 1
-        - name: per_page
-          in: query
-          description: Results per page
-          required: false
-          schema:
-            type: integer
-            default: 10
-        - name: order_by
-          in: query
-          description: Column to order by
-          required: false
-          schema:
-            type: string
-            example: name
-        - name: descending
-          in: query
-          description: Sort results desceding
-          required: false
-          schema:
-            type: boolean
-            default: false
-        - name: like
-          in: query
-          description: Ilike search string for users name/email
-          required: false
-          schema:
-            type: string
-      responses:
-        "200":
-          description: List of users
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  count:
-                    type: integer
-                    example: 10
-                  items:
-                    type: array
-                    items:
-                      $ref: "#/components/schemas/User"
-        "400":
-          $ref: "#/components/responses/BadStatusResp"
-        "401":
-          $ref: "#/components/responses/UnauthorizedError"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "404":
-          $ref: "#/components/responses/NotFoundResp"
-  /app/admin/user:
-    post:
-      tags:
-        - user
-        - admin
-      summary: Create new user
-      description: Create new user
-      operationId: mergin.auth.controller.register_user
-      requestBody:
-        description: New user details
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required:
-                - email
-                - password
-                - confirm
-              properties:
-                email:
-                  type: string
-                  format: email
-                  example: john.doe@example.com
-                password:
-                  type: string
-                  example: test1234#
-                confirm:
-                  type: string
-                  example: test1234#
-      responses:
-        "201":
-          description: User info
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/UserProfile"
-        "400":
-          $ref: "#/components/responses/BadStatusResp"
-        "401":
-          $ref: "#/components/responses/UnauthorizedError"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-  /app/admin/user/{username}:
-    parameters:
-      - name: username
-        in: path
-        description: Username
-        required: true
-        schema:
-          type: string
-          example: john.doe
-    get:
-      tags:
-        - user
-        - admin
-      summary: Get user specified by username
-      description: Get user specified by username
-      operationId: mergin.auth.controller.get_user
-      responses:
-        "200":
-          description: Complete user info
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/User"
-        "400":
-          $ref: "#/components/responses/BadStatusResp"
-        "401":
-          $ref: "#/components/responses/UnauthorizedError"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "404":
-          $ref: "#/components/responses/NotFoundResp"
-    patch:
-      tags:
-        - user
-        - admin
-      summary: Update user specified by username
-      description: Update user specified by username
-      operationId: mergin.auth.controller.update_user
-      requestBody:
-        description: Updated user
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                is_admin:
-                  type: boolean
-                  example: false
-                active:
-                  type: boolean
-                  example: true
-      responses:
-        "200":
-          description: OK  - TODO do we need to return object
-        "400":
-          $ref: "#/components/responses/BadStatusResp"
-        "401":
-          $ref: "#/components/responses/UnauthorizedError"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "404":
-          $ref: "#/components/responses/NotFoundResp"
-    delete:
-      tags:
-        - user
-        - admin
-      summary: Delete user specified by username
-      description: User account is immediately and permanently removed
-      operationId: mergin.auth.controller.delete_user
-      responses:
-        "204":
-          $ref: "#/components/responses/NoContent"
-        "400":
-          $ref: "#/components/responses/BadStatusResp"
-        "401":
-          $ref: "#/components/responses/UnauthorizedError"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "404":
-          $ref: "#/components/responses/NotFoundResp"
-  /app/admin/usage:
-    get:
-      tags:
-        - user
-        - admin
-        - project
-      summary: Get server usage statistics
-      description: List server storage, projects, active contributors for admin
-      operationId: mergin.auth.controller.get_server_usage
-      responses:
-        "200":
-          description: Server usage details
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ServerUsage"
-        "400":
-          $ref: "#/components/responses/BadStatusResp"
-        "401":
-          $ref: "#/components/responses/UnauthorizedError"
-        "403":
-          $ref: "#/components/responses/Forbidden"
   /app/auth/login:
     post:
       summary: Login
@@ -634,34 +420,6 @@ paths:
         "415":
           $ref: "#/components/responses/UnsupportedMediaType"
       x-openapi-router-controller: mergin.auth.controller
-  /app/admin/login:
-    post:
-      summary: Login to admin interface
-      operationId: mergin.auth.controller.admin_login
-      requestBody:
-        description: Login credentials
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                login:
-                  type: string
-                  example: john.doe
-                password:
-                  type: string
-                  format: password
-                  example: topsecret
-      responses:
-        "200":
-          description: OK
-        "400":
-          $ref: "#/components/responses/BadStatusResp"
-        "401":
-          $ref: "#/components/responses/UnauthorizedError"
-        "403":
-          $ref: "#/components/responses/Forbidden"
   /v2/users:
     post:
       tags:
@@ -737,55 +495,6 @@ components:
     NoContent:
       description: Success. No content returned.
   schemas:
-    User:
-      type: object
-      properties:
-        id:
-          type: integer
-          example: 1
-        username:
-          type: string
-          example: john.doe
-        email:
-          type: string
-          format: email
-          example: john.doe@example.com
-        verified_email:
-          type: boolean
-          example: true
-        active:
-          type: boolean
-          example: true
-        is_admin:
-          type: boolean
-          example: false
-        scheduled_removal:
-          nullable: true
-          type: string
-          format: date-time
-          example: 2023-07-30T08:47:58Z
-        registration_date:
-          nullable: true
-          type: string
-          format: date-time
-          example: 2023-07-30T08:47:58Z
-        last_signed_in:
-          nullable: true
-          type: string
-          format: date-time
-          example: 2025-12-18T08:47:58Z
-        profile:
-          $ref: "#/components/schemas/UserProfile"
-    PaginatedUsers:
-      type: object
-      properties:
-        users:
-          type: array
-          items:
-            allOf:
-              - $ref: "#/components/schemas/User"
-        count:
-          type: integer
     UserProfile:
       type: object
       properties:
@@ -908,6 +617,10 @@ components:
           type: integer
           nullable: true
           example: 1
+        app_read:
+          type: boolean
+          description: User can read all workspaces and projects (user has access to admin console)
+          example: false
         invitations:
           type: array
           nullable: true
@@ -946,28 +659,3 @@ components:
         - reader
         - guest
       example: reader
-    ServerUsage:
-      type: object
-      properties:
-        active_monthly_contributors:
-          type: integer
-          description: count of users who made a project change last months
-          items:
-            type: integer
-            example: 2
-        projects:
-          type: integer
-          description: total number of projects
-          example: 12
-        storage:
-          type: number
-          description: projest files size in bytes
-          example: 1024
-        users:
-          type: integer
-          description: count of registered accounts
-          example: 6
-        workspaces:
-          type: integer
-          description: number of workspaces on the server
-          example: 3

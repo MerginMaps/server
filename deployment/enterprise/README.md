@@ -70,6 +70,28 @@ If you have WebMaps enabled, after the main Mergin Maps stack is initialized, si
 docker compose -f docker-compose.maps.yml up -d
 ```
 
+## Admin console
+
+The admin console (users, projects, workspaces and audit log of the whole server) runs as a separate `console` container
+from the same backend image. Only users with console permission can sign in, managed with CLI on the server:
+
+```shell
+docker exec merginmaps-server flask console add <username or email> --permission write   # or read
+docker exec merginmaps-server flask console list
+docker exec merginmaps-server flask console remove <username or email>
+```
+
+Users with `read` permission can see everything in the console but cannot change anything. If `ENABLE_SUPERADMIN_ASSIGNMENT`
+is on (default), console users with `write` permission can also grant and revoke console permissions in the console.
+
+By default the console is served on the same domain as Mergin Maps: the admin web app at `/admin/` and its API at `/console/`.
+To serve it on its own domain (e.g. `console.company.com`), which you can for example restrict to your internal network or VPN:
+
+1. uncomment the `8083` port and the `console-nginx.conf` mount of the `proxy` service in [docker-compose.yml](./docker-compose.yml),
+2. set up TLS termination for the console domain, see [ssl-console-proxy.conf](./ssl-console-proxy.conf),
+3. optionally set `SESSION_COOKIE_DOMAIN=.company.com` in `.prod.env`, so users signed in to the console are also signed in to
+   the dashboard (e.g. for "Open in dashboard" links). Session cookie is then sent to all subdomains of `company.com`.
+
 ## Running telemetry stack
 
 Running telemetry is optional and it is disabled by default. Mergimaps supports OpenTelemetry standard. Check [README](/deployment/common/README.md) for example of how to run telemetry stack locally.

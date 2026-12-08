@@ -196,19 +196,19 @@ def add_commands(app: Flask):
     @click.option(
         "--recreate",
         "-r",
-        help="Recreate database and admin user.",
+        help="Recreate database and console user.",
         is_flag=True,
         required=False,
     )
     def init(email: str, recreate: bool):
         """Initialize database if does not exist or -r is provided. Perform check of server configuration. Send statistics, respecting your setup."""
-        from .auth.models import User
+        from .auth.models import ConsolePermission, ConsolePermissionLevel, User
 
         inspect_engine = inspect(db.engine)
         tables = inspect_engine.get_table_names()
         if recreate and tables:
             click.confirm(
-                "Are you sure you want to recreate database and admin user? This will remove all data!",
+                "Are you sure you want to recreate database and console user? This will remove all data!",
                 default=False,
                 abort=True,
             )
@@ -216,16 +216,21 @@ def add_commands(app: Flask):
         if not tables or recreate:
             _init_db(app)
 
-            _echo_title("Creating admin user. Copy generated password.")
+            _echo_title("Creating console user. Copy generated password.")
             username = User.generate_username(email)
             password_chars = string.ascii_letters + string.digits
             password = "".join(random.choice(password_chars) for i in range(12))
-            user = User(username=username, passwd=password, email=email, is_admin=True)
+            user = User(username=username, passwd=password, email=email)
             user.active = True
             db.session.add(user)
+            db.session.flush()
+            db.session.info["console_permission_source"] = "cli"
+            db.session.add(ConsolePermission(user.id, ConsolePermissionLevel.WRITE))
             db.session.commit()
+            db.session.info.pop("console_permission_source", None)
             click.secho(
-                "Admin user created. Please save generated password.", fg="green"
+                "Console user with write permission created. Please save generated password.",
+                fg="green",
             )
             click.secho(f"Email: {email}")
             click.secho(f"Username: {username}")

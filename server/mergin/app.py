@@ -134,6 +134,18 @@ class GeventTimeoutMiddleware:
             return resp(environ, start_response)
 
 
+def load_user_from_session(session_id: str):
+    """Flask-Login user loader for session cookies, which carry user id bound to auth version"""
+    from .auth.models import User
+
+    user_id, *rest = session_id.split(":")
+    # legacy session cookies carry only the user id
+    auth_version = int(rest[0]) if rest else 0
+    user = User.query.get(user_id)
+    if user and user.active and user.auth_version == auth_version:
+        return user
+
+
 def create_simple_app() -> Flask:
     app = connexion.FlaskApp(__name__, specification_dir=os.path.join(this_dir))
     flask_app = app.app
@@ -155,6 +167,7 @@ def create_app(public_keys: List[str] = None) -> Flask:
     from itsdangerous import BadTimeSignature, BadSignature
 
     from .audit import register as register_audit
+    from .console.commands import add_commands as add_console_commands
     from .auth import auth_required, decode_token, register as register_auth
     from .auth.models import User
     from .sync.app import register as register_sync
@@ -189,16 +202,10 @@ def create_app(public_keys: List[str] = None) -> Flask:
     register_auth(app.app)
 
     server_commands(app.app)
+    add_console_commands(app.app)
 
     # adjust login manager
-    @login_manager.user_loader
-    def load_user(session_id):  # pylint: disable=W0613,W0612
-        user_id, *rest = session_id.split(":")
-        # legacy session cookies carry only the user id
-        auth_version = int(rest[0]) if rest else 0
-        user = User.query.get(user_id)
-        if user and user.active and user.auth_version == auth_version:
-            return user
+    login_manager.user_loader(load_user_from_session)
 
     @login_manager.header_loader
     def load_user_from_header(header_val):  # pylint: disable=W0613,W0612
@@ -264,7 +271,8 @@ def create_app(public_keys: List[str] = None) -> Flask:
         is_authenticated = current_user.is_authenticated and current_user.active
         data = {
             "authenticated": is_authenticated,
-            "superuser": is_authenticated and current_user.is_admin,
+            # console users can read all workspaces and projects in main app
+            "app_read": is_authenticated and current_user.has_console_access,
         }
         return data
 

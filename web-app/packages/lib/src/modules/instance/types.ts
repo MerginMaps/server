@@ -3,14 +3,18 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-MerginMaps-Commercial
 
 /* eslint-disable camelcase */
+export type ConsolePermission = 'read' | 'write'
+
 export interface InitResponse {
   authenticated: boolean
-  superuser?: boolean
+  /** signed-in user can read all workspaces and projects (has access to admin console) */
+  app_read?: boolean
 }
 
 export interface PingResponse {
   maintenance: boolean
-  status: string
+  /** not set in admin apps (they take maintenance flag from console config) */
+  status?: string
 }
 
 export interface BaseConfigResponse {
@@ -25,7 +29,6 @@ export interface BaseConfigResponse {
   global_read?: boolean
   global_write?: boolean
   global_admin?: boolean
-  enable_superadmin_assignment: boolean
 }
 
 export type ConfigResponse = BaseConfigResponse &
