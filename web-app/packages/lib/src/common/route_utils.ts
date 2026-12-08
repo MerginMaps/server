@@ -35,7 +35,32 @@ export function isAuthenticatedGuard(
 ) {
   if (to.meta.public || userStore.isLoggedIn) {
     if (isTheSameRoute(from, to)) {
-      return false
+      next(false)
+    } else {
+      next()
+    }
+  } else {
+    next({
+      path: options?.notAuthenticatedRedirectPath ?? 'login',
+      query: { redirect: to.fullPath }
+    })
+  }
+}
+
+/** Handles redirect to /login when user is not superUser and authenticated.
+ *
+ * Usage in admin routes
+ */
+export function isSuperUser(
+  to: RouteLocationNormalized,
+  from: RouteLocationNormalized,
+  next: NavigationGuardNext,
+  userStore,
+  options?: IsAuthenticatedGuardOptions
+) {
+  if (to.meta.public || (userStore.isLoggedIn && userStore.isSuperUser)) {
+    if (isTheSameRoute(from, to)) {
+      next(false)
     } else {
       next()
     }

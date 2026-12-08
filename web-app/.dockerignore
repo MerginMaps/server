@@ -7,3 +7,9 @@ packages/*/dist
 .git
 README.md
 Dockerfile
+console.Dockerfile
+*.dockerignore
+
+# exclude console
+packages/console-app
+packages/console-lib
