@@ -499,7 +499,9 @@ class LoginHistory(db.Model):
         if successful:
             # cache user last login
             User.query.filter_by(id=user_id).update({"last_signed_in": lh.timestamp})
-        db.session.commit()
+        # sign in is allowed in maintenance mode and its history is recorded too
+        with audit_session_flags(db.session, allow_in_maintenance=True):
+            db.session.commit()
 
     @staticmethod
     def count_recent_failures(user_id: int, since: datetime.datetime) -> int:
