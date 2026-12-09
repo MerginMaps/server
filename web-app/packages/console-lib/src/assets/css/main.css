@@ -119,6 +119,19 @@ SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-MerginMaps-Commercial
   --sidebar-border: var(--color-secondary-gray);
   --ring: var(--color-medium-gray);
   --sidebar-ring: var(--color-medium-gray);
+
+  /*
+   * Toast severity colors (vue-sonner rich colors, mapped in Sonner.vue),
+   * same pairs as @mergin/lib messages (mm-theme-light/variables/_message.scss).
+   */
+  --toast-success-bg: var(--color-positive);
+  --toast-success-text: var(--color-forest);
+  --toast-info-bg: var(--color-informative);
+  --toast-info-text: var(--color-deep-ocean);
+  --toast-warning-bg: var(--color-warning);
+  --toast-warning-text: var(--color-earth);
+  --toast-error-bg: var(--color-negative);
+  --toast-error-text: var(--color-grape);
 }
 
 .dark {
@@ -164,6 +177,16 @@ SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-MerginMaps-Commercial
   --muted-foreground: var(--color-medium-gray);
   --sidebar-primary: var(--color-grass);
   --sidebar-primary-foreground: var(--color-forest);
+
+  /* toast colors inverted (sonner forces light description text in dark theme) */
+  --toast-success-bg: var(--color-forest);
+  --toast-success-text: var(--color-positive);
+  --toast-info-bg: var(--color-deep-ocean);
+  --toast-info-text: var(--color-informative);
+  --toast-warning-bg: var(--color-earth);
+  --toast-warning-text: var(--color-warning);
+  --toast-error-bg: var(--color-grape);
+  --toast-error-text: var(--color-negative);
 }
 
 @theme inline {

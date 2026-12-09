@@ -15,6 +15,19 @@ const props = defineProps<ToasterProps>()
       '--normal-text': 'var(--popover-foreground)',
       '--normal-border': 'var(--border)',
       '--border-radius': 'var(--radius)',
+      // rich colors (rich-colors prop), tokens are defined in main.css
+      '--success-bg': 'var(--toast-success-bg)',
+      '--success-text': 'var(--toast-success-text)',
+      '--success-border': 'color-mix(in oklab, var(--toast-success-text) 20%, var(--toast-success-bg))',
+      '--info-bg': 'var(--toast-info-bg)',
+      '--info-text': 'var(--toast-info-text)',
+      '--info-border': 'color-mix(in oklab, var(--toast-info-text) 20%, var(--toast-info-bg))',
+      '--warning-bg': 'var(--toast-warning-bg)',
+      '--warning-text': 'var(--toast-warning-text)',
+      '--warning-border': 'color-mix(in oklab, var(--toast-warning-text) 20%, var(--toast-warning-bg))',
+      '--error-bg': 'var(--toast-error-bg)',
+      '--error-text': 'var(--toast-error-text)',
+      '--error-border': 'color-mix(in oklab, var(--toast-error-text) 20%, var(--toast-error-bg))',
     }"
     v-bind="props"
   >
