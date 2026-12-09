@@ -4,8 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vue-demi-switch 3 && vite --port 8087",
-    "preview": "vite preview --port 8087",
+    "dev": "vue-demi-switch 3 && vite --port 8081",
+    "preview": "vite preview --port 8081",
     "build": "vue-demi-switch 3 && vite build",
     "build:dev": "vue-demi-switch 3 && vite build --mode development",
     "build:lib": "echo 'Not defined script'",

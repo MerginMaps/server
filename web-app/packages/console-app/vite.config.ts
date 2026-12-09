@@ -10,7 +10,7 @@ import { defineConfig } from 'vite'
 
 // standalone console backend (server/console.py), e.g. in server folder:
 // FLASK_APP=console flask run --port 5006 (EE: FLASK_APP=mergin_console.py)
-const consolePort = process.env.FLASK_RUN_PORT ?? 5006
+const consolePort = process.env.FLASK_RUN_PORT ?? 5010
 const consoleBackend = { target: `http://127.0.0.1:${consolePort}` }
 
 // https://vitejs.dev/config/
