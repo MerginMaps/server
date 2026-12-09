@@ -7,6 +7,7 @@ import {
   htmlUtils,
   PaginatedUsersParams,
   SortingOptions,
+  useFormStore,
   useNotificationStore,
   UserResponse
 } from '@mergin/lib'
@@ -23,6 +24,7 @@ import { ConsoleApi } from '@/modules/console/consoleApi'
 import {
   ConsoleConfig,
   ConsoleProjectListItem,
+  CreateUserData,
   LatestServerVersionResponse,
   PaginatedConsoleProjectsParams,
   ServerUsageResponse,
@@ -159,6 +161,31 @@ export const useConsoleStore = defineStore('consoleModule', {
         this.setLoading(false)
       }
     },
+    /**
+     * Creates user account, server errors are shown by form store (field errors / notification).
+     * Returns true when account was created.
+     */
+    async createUser(payload: { data: CreateUserData; componentId: string }) {
+      const formStore = useFormStore()
+      const notificationStore = useNotificationStore()
+
+      try {
+        await ConsoleApi.createUser(payload.data)
+        notificationStore.show({ text: 'User created' })
+        return true
+      } catch (error) {
+        await formStore.handleError({
+          componentId: payload.componentId,
+          error,
+          generalMessage: errorUtils.getErrorMessage(
+            error,
+            'Failed to create user'
+          )
+        })
+        return false
+      }
+    },
+
     async fetchUserByName(payload) {
       const notificationStore = useNotificationStore()
 

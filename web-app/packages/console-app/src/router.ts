@@ -3,9 +3,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-MerginMaps-Commercial
 
 import {
+  AccountsView,
   ConsoleRoutes,
   ConsoleLayout,
   getConsoleTitle,
+  ProjectsView,
   SettingsView,
   useSessionStore
 } from '@mergin/console-lib'
@@ -43,7 +45,7 @@ const navigationRoutes = [
   {
     path: 'accounts',
     name: ConsoleRoutes.ACCOUNTS,
-    component: () => import('./modules/console/views/PlaceholderView.vue'),
+    component: AccountsView,
     meta: {
       menuTitle: 'Accounts',
       icon: markRaw(IconUserCircle),
@@ -54,7 +56,7 @@ const navigationRoutes = [
   {
     path: 'projects',
     name: ConsoleRoutes.PROJECTS,
-    component: () => import('./modules/console/views/PlaceholderView.vue'),
+    component: ProjectsView,
     meta: {
       menuTitle: 'Projects',
       icon: markRaw(IconArticle),

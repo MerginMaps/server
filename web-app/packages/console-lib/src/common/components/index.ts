@@ -4,3 +4,5 @@
 
 export { default as CopyPill } from './CopyPill.vue'
 export { default as MerginMapsLogo } from './MerginMapsLogo.vue'
+export * from './data-table'
+export { default as ConfirmDialog } from './ConfirmDialog.vue'
