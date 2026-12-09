@@ -6,6 +6,7 @@ from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 import time
 import itsdangerous
+import os
 import pytest
 import json
 from flask import url_for
@@ -93,6 +94,50 @@ def test_login(client, data, headers, expected):
         db.session.commit()
         users_last_signed_in = LoginHistory.get_users_last_signed_in([user.id])
         assert user.last_signed_in == users_last_signed_in[user.id]
+
+
+@pytest.mark.parametrize("endpoint", ["/app/auth/login", "/v1/auth/login"])
+def test_login_maintenance(client, endpoint):
+    """Sign in works in maintenance mode and it is recorded to login history"""
+    client.get("/app/auth/logout")
+    user = User.query.filter_by(username=DEFAULT_USER[0]).first()
+    history_count = LoginHistory.query.filter_by(user_id=user.id).count()
+    maintenance_file = client.application.config["MAINTENANCE_FILE"]
+    with open(maintenance_file, "w+"):
+        pass
+    try:
+        resp = client.post(
+            endpoint,
+            data=json.dumps({"login": DEFAULT_USER[0], "password": DEFAULT_USER[1]}),
+            headers=json_headers,
+        )
+        assert resp.status_code == 200
+        assert (
+            LoginHistory.query.filter_by(user_id=user.id).count() == history_count + 1
+        )
+        # other db writes are still blocked
+        resp = client.post(
+            "/v1/project/test", data=json.dumps({}), headers=json_headers
+        )
+        assert resp.status_code == 503
+    finally:
+        os.remove(maintenance_file)
+
+
+def test_maintenance_allowed_paths(client, monkeypatch, tmp_path):
+    """Other editions can allow more paths in maintenance mode via app config"""
+    maintenance_file = tmp_path / "maintenance"
+    maintenance_file.touch()
+    monkeypatch.setitem(
+        client.application.config, "MAINTENANCE_FILE", str(maintenance_file)
+    )
+    assert client.post("/app/auth/logout").status_code == 503
+    monkeypatch.setitem(
+        client.application.config,
+        "MAINTENANCE_ALLOWED_PATHS",
+        client.application.config["MAINTENANCE_ALLOWED_PATHS"] + ("/auth/logout",),
+    )
+    assert client.post("/app/auth/logout").status_code != 503
 
 
 def test_logout(client):

@@ -15,6 +15,9 @@ from ..audit.listeners import actor_context
 
 
 def check(session):
+    """Reject db writes in read-only maintenance mode, unless session allows them (e.g. sign in)"""
+    if session.info.get("allow_in_maintenance"):
+        return
     if os.path.isfile(current_app.config["MAINTENANCE_FILE"]):
         abort(503, "Service unavailable due to maintenance, please try later")
 
