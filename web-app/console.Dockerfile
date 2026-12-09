@@ -3,7 +3,8 @@ FROM node:22-alpine AS builder
 COPY . /mergin/web-app
 WORKDIR /mergin/web-app
 RUN yarn install --frozen-lockfile
-RUN yarn link:dependencies
+# console links only its libs, console-lib is left out of the main image (.dockerignore)
+RUN yarn link:dependencies:console
 RUN yarn build:all:console
 
 FROM nginx/nginx-unprivileged:1.30
