@@ -4,50 +4,71 @@ Copyright (C) Lutra Consulting Limited
 SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-MerginMaps-Commercial
 -->
 
+<template>
+  <RouterView />
+  <Toaster position="top-right" :theme="colorMode" rich-colors close-button />
+</template>
+
 <script setup lang="ts">
-import { createToastAdapter } from '@mergin/console-lib'
+import {
+  createToastAdapter,
+  DEFAULT_CONSOLE_PAGE_TITLE,
+  Toaster,
+  useConsoleStore,
+  useSessionStore
+} from '@mergin/console-lib'
 import {
   initRequestInterceptors,
   initResponseInterceptors,
   useAppStore,
-  useInstanceStore,
   useNotificationStore,
-  useUserStore
+  useRouterTitle
 } from '@mergin/lib'
-import { useToast } from '@nuxt/ui/composables'
+import { useColorMode } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
-import { onMounted, watch } from 'vue'
+import { computed, onMounted, watch, watchEffect } from 'vue'
 
 const appStore = useAppStore()
-const instanceStore = useInstanceStore()
 const notificationStore = useNotificationStore()
-const userStore = useUserStore()
+const consoleStore = useConsoleStore()
+const sessionStore = useSessionStore()
 const { serverError } = storeToRefs(appStore)
 
-// Route notifications from @mergin/lib stores to Nuxt UI toaster
-notificationStore.init(createToastAdapter(useToast()) as never)
+// page title from route `meta.title` (as in admin apps), detail pages show loaded account / project
+const { title } = useRouterTitle(
+  { defaultTitle: DEFAULT_CONSOLE_PAGE_TITLE },
+  computed(() => ({
+    accountEmail: consoleStore.user?.email,
+    projectName: consoleStore.project?.name
+  }))
+)
+watchEffect(() => {
+  document.title = title.value
+})
 
-watch(serverError, (error) => {
+// applies `dark` class to <html> (light / dark / system, persisted)
+const { state: colorMode } = useColorMode()
+
+// Route notifications from @mergin/lib stores to vue-sonner toaster
+notificationStore.init(createToastAdapter() as never)
+
+function showServerError(error: string | null) {
   if (!error) return
   notificationStore.error({ text: error })
   appStore.setServerError(null) // display just once
-})
+}
+watch(serverError, showServerError)
+// error can be set before mount (console init in main.ts), toaster is mounted now
+onMounted(() => showServerError(serverError.value))
 
-onMounted(async () => {
-  await instanceStore.fetchConfig()
-  const ping = await instanceStore.fetchPing()
-
-  initRequestInterceptors(() => ping?.data?.maintenance, ['/app/admin/login'])
-  initResponseInterceptors(() => {
-    if (userStore.loggedUser) {
-      userStore.updateLoggedUser({ loggedUser: null })
-    }
-  })
-})
+// read-only mode blocks changes (except sign in), expired CSRF token is refreshed
+initRequestInterceptors(
+  () => consoleStore.config?.maintenance,
+  ['/console/login']
+)
+initResponseInterceptors(() => {
+  if (sessionStore.isLoggedIn) {
+    sessionStore.setUser(null)
+  }
+}, '/console/csrf')
 </script>
-
-<template>
-  <UApp :toaster="{ position: 'top-right' }">
-    <RouterView />
-  </UApp>
-</template>

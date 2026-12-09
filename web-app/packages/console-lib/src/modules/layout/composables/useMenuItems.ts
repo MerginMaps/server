@@ -5,7 +5,7 @@
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 
-import type { NavigationMenuItem } from '@nuxt/ui'
+import type { ConsoleMenuItem } from '../types'
 
 /**
  * Sidebar menu built from the router: routes with `meta.menu`, sorted by
@@ -14,7 +14,7 @@ import type { NavigationMenuItem } from '@nuxt/ui'
 export function useMenuItems() {
   const router = useRouter()
 
-  return computed<NavigationMenuItem[]>(() =>
+  return computed<ConsoleMenuItem[]>(() =>
     router
       .getRoutes()
       .filter(
@@ -23,7 +23,7 @@ export function useMenuItems() {
       )
       .sort((a, b) => (a.meta.menuOrder ?? 0) - (b.meta.menuOrder ?? 0))
       .map((route) => ({
-        label: route.meta.title,
+        label: route.meta.menuTitle,
         icon: route.meta.icon,
         to: { name: route.name }
       }))

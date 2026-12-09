@@ -19,8 +19,8 @@
     "lint": "eslint . --ext .js,.vue,.ts"
   },
   "dependencies": {
-    "@iconify-json/tabler": "^1.2.49",
-    "@nuxt/ui": "^4.13.1",
+    "@tabler/icons-vue": "^3.56.0",
+    "@tailwindcss/vite": "^4",
     "@vueuse/core": "^14",
     "pinia": "^2.1.7",
     "tailwindcss": "^4",

@@ -4,9 +4,36 @@ Copyright (C) Lutra Consulting Limited
 SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-MerginMaps-Commercial
 -->
 
+<template>
+  <Tooltip :disabled="isEmpty">
+    <TooltipTrigger as-child>
+      <Button
+        :aria-label="ariaLabel"
+        :disabled="isEmpty"
+        variant="ghost"
+        size="sm"
+        class="-mx-2 -my-1 font-semibold"
+        @click="copyValue"
+      >
+        <template v-if="!isEmpty">{{ value }}</template>
+        <IconCopy />
+      </Button>
+    </TooltipTrigger>
+    <TooltipContent>Copy to clipboard</TooltipContent>
+  </Tooltip>
+</template>
+
 <script setup lang="ts">
 import { useNotificationStore } from '@mergin/lib'
+import { IconCopy } from '@tabler/icons-vue'
 import { computed } from 'vue'
+
+import { Button } from '@/components/ui/button'
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger
+} from '@/components/ui/tooltip'
 
 const props = withDefaults(
   defineProps<{
@@ -39,19 +66,3 @@ async function copyValue() {
   }
 }
 </script>
-
-<template>
-  <UTooltip text="Copy to clipboard" :disabled="isEmpty">
-    <UButton
-      :label="isEmpty ? undefined : String(value)"
-      :aria-label="ariaLabel"
-      :disabled="isEmpty"
-      trailing-icon="i-tabler-copy"
-      color="neutral"
-      variant="ghost"
-      size="sm"
-      class="-mx-2 -my-1 font-semibold"
-      @click="copyValue"
-    />
-  </UTooltip>
-</template>

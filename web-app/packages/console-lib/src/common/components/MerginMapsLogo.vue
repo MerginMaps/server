@@ -4,25 +4,15 @@ Copyright (C) Lutra Consulting Limited
 SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-MerginMaps-Commercial
 -->
 
-<script setup lang="ts">
-withDefaults(
-  defineProps<{
-    /** `full` = mark with "merginmaps" wordmark, `icon` = mark only */
-    variant?: 'full' | 'icon'
-  }>(),
-  { variant: 'full' }
-)
-</script>
-
 <template>
-  <!-- dark parts use currentColor (text-highlighted), so the logo follows color mode -->
+  <!-- dark parts use currentColor (text-foreground), so the logo follows color mode -->
   <svg
     xmlns="http://www.w3.org/2000/svg"
     :viewBox="variant === 'icon' ? '0 0 24 24' : '0 0 129 24'"
     fill="none"
     role="img"
     aria-label="Mergin Maps"
-    class="text-highlighted"
+    class="text-foreground"
   >
     <path
       v-if="variant === 'full'"
@@ -39,3 +29,13 @@ withDefaults(
     />
   </svg>
 </template>
+
+<script setup lang="ts">
+withDefaults(
+  defineProps<{
+    /** `full` = mark with "merginmaps" wordmark, `icon` = mark only */
+    variant?: 'full' | 'icon'
+  }>(),
+  { variant: 'full' }
+)
+</script>

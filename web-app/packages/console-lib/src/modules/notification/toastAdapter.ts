@@ -2,50 +2,39 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-MerginMaps-Commercial
 
-import type { useToast } from '@nuxt/ui/composables'
+import { toast } from 'vue-sonner'
 
-type NuxtToast = ReturnType<typeof useToast>
-
-const severityColor = {
+const severityToast = {
   success: 'success',
   info: 'info',
   warn: 'warning',
   error: 'error'
 } as const
 
-const severityIcon = {
-  success: 'i-tabler-square-rounded-check',
-  info: 'i-tabler-info-square-rounded',
-  warn: 'i-tabler-alert-triangle',
-  error: 'i-tabler-square-rounded-x'
-} as const
-
 /**
  * The notification store from @mergin/lib expects PrimeVue's ToastService API.
- * This adapter translates it to Nuxt UI toasts, so all store actions
- * (errors from API calls, form errors, ...) end up in <UApp> toaster.
+ * This adapter translates it to vue-sonner toasts, so all store actions
+ * (errors from API calls, form errors, ...) end up in <Toaster /> of the app.
  */
-export function createToastAdapter(toast: NuxtToast) {
+export function createToastAdapter() {
   return {
     add(message: {
-      severity?: keyof typeof severityColor
+      severity?: keyof typeof severityToast
       summary?: string
       detail?: string
       life?: number
     }) {
-      const severity = message.severity ?? 'success'
-      toast.add({
-        title: message.summary,
-        description: message.detail,
-        color: severityColor[severity] ?? 'neutral',
-        icon: severityIcon[severity],
+      const type = severityToast[message.severity ?? 'success'] ?? 'info'
+      // sonner needs a title, detail is the title when there is no summary
+      const title = message.summary ?? message.detail
+      toast[type](title, {
+        description: message.summary ? message.detail : undefined,
         // undefined life means sticky notification
-        duration: message.life ?? 0,
-        progress: false
+        duration: message.life ?? Infinity
       })
     },
     removeAllGroups() {
-      toast.clear()
+      toast.dismiss()
     }
   }
 }

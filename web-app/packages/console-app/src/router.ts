@@ -2,9 +2,21 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-MerginMaps-Commercial
 
-import { AdminRoutes, ConsoleLayout } from '@mergin/console-lib'
-import { routeUtils, useUserStore } from '@mergin/lib'
+import {
+  ConsoleRoutes,
+  ConsoleLayout,
+  getConsoleTitle,
+  SettingsView,
+  useSessionStore
+} from '@mergin/console-lib'
+import {
+  IconArticle,
+  IconLayoutDashboard,
+  IconSettings,
+  IconUserCircle
+} from '@tabler/icons-vue'
 import { Pinia } from 'pinia'
+import { markRaw } from 'vue'
 import {
   createRouter as createRouterInstance,
   createWebHistory
@@ -12,50 +24,51 @@ import {
 
 import { LoginView, NotFoundView } from './modules/user'
 
-const APP_TITLE = 'Mergin Maps Console'
-
-/** Console sections, shown in the sidebar menu (`meta.menu`) by `meta.menuOrder` */
+/**
+ * Console sections, shown in the sidebar menu (`meta.menu`) by `meta.menuOrder`.
+ * Icons are raw, route meta is made reactive by `useRoute()`.
+ */
 const navigationRoutes = [
   {
     path: 'overview',
-    name: AdminRoutes.OVERVIEW,
-    component: () => import('./modules/admin/views/OverviewView.vue'),
+    name: ConsoleRoutes.OVERVIEW,
+    component: () => import('./modules/console/views/OverviewView.vue'),
     meta: {
-      title: 'Overview',
-      icon: 'i-tabler-layout-dashboard',
+      menuTitle: 'Overview',
+      icon: markRaw(IconLayoutDashboard),
       menu: true,
       menuOrder: 10
     }
   },
   {
     path: 'accounts',
-    name: AdminRoutes.ACCOUNTS,
-    component: () => import('./modules/admin/views/PlaceholderView.vue'),
+    name: ConsoleRoutes.ACCOUNTS,
+    component: () => import('./modules/console/views/PlaceholderView.vue'),
     meta: {
-      title: 'Accounts',
-      icon: 'i-tabler-user-circle',
+      menuTitle: 'Accounts',
+      icon: markRaw(IconUserCircle),
       menu: true,
       menuOrder: 20
     }
   },
   {
     path: 'projects',
-    name: AdminRoutes.PROJECTS,
-    component: () => import('./modules/admin/views/PlaceholderView.vue'),
+    name: ConsoleRoutes.PROJECTS,
+    component: () => import('./modules/console/views/PlaceholderView.vue'),
     meta: {
-      title: 'Projects',
-      icon: 'i-tabler-article',
+      menuTitle: 'Projects',
+      icon: markRaw(IconArticle),
       menu: true,
       menuOrder: 30
     }
   },
   {
     path: 'settings',
-    name: AdminRoutes.SETTINGS,
-    component: () => import('./modules/admin/views/PlaceholderView.vue'),
+    name: ConsoleRoutes.SETTINGS,
+    component: SettingsView,
     meta: {
-      title: 'Settings',
-      icon: 'i-tabler-settings',
+      menuTitle: 'Settings',
+      icon: markRaw(IconSettings),
       menu: true,
       menuOrder: 40
     }
@@ -68,16 +81,20 @@ export const createRouter = (pinia: Pinia) => {
     routes: [
       {
         path: '/login',
-        name: 'login',
+        name: ConsoleRoutes.LOGIN,
         component: LoginView,
-        meta: { public: true, title: 'Sign in' }
+        meta: { public: true }
       },
       {
         path: '/',
         // sidebar menu is built from routes with `meta.menu`
         component: ConsoleLayout,
         children: [
-          { path: '', name: 'admin', redirect: { name: AdminRoutes.OVERVIEW } },
+          {
+            path: '',
+            name: 'console',
+            redirect: { name: ConsoleRoutes.OVERVIEW }
+          },
           ...navigationRoutes
         ]
       },
@@ -90,20 +107,21 @@ export const createRouter = (pinia: Pinia) => {
     ]
   })
 
-  /** Handles redirect to /login when user is not authenticated superuser. */
-  router.beforeEach((to, from, next) => {
-    const userStore = useUserStore(pinia)
-    // @mergin/lib is typed against older vue-router, runtime is deduped
-    routeUtils.isSuperUser(to as never, from as never, next, userStore, {
-      // absolute, a relative path resolves against the current (nested) route
-      notAuthenticatedRedirectPath: '/login'
-    })
+  /** Redirects to /login when user is not signed in to console (and back after sign in) */
+  router.beforeEach((to) => {
+    const sessionStore = useSessionStore(pinia)
+    if (to.name === ConsoleRoutes.LOGIN && sessionStore.isLoggedIn) {
+      return '/'
+    }
+    if (to.meta.public || sessionStore.isLoggedIn) {
+      return true
+    }
+    return { path: '/login', query: { redirect: to.fullPath } }
   })
 
-  router.afterEach((to) => {
-    document.title = to.meta.title
-      ? `${to.meta.title} | ${APP_TITLE}`
-      : APP_TITLE
+  // page title (as in admin apps): console routes use `getConsoleTitle`, others keep own `meta.title`
+  router.beforeEach((to) => {
+    if (!to.meta.title) to.meta.title = getConsoleTitle
   })
 
   return router
