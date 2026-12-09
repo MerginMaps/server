@@ -13,8 +13,13 @@ import yaml
 from ..app import db
 from ..auth.app import generate_bearer_token
 from ..auth.events import AuthEventType
-from ..auth.models import ConsolePermission, ConsolePermissionLevel, User
-from ..console.permissions import PUBLIC_PATHS
+from ..auth.models import (
+    ConsolePermission,
+    ConsolePermissionLevel,
+    LoginHistory,
+    User,
+)
+from ..console.permissions import MAINTENANCE_PATHS, PUBLIC_PATHS
 from ..stats.models import MerginStatistics, ServerCallhomeData
 from ..stats.tasks import save_statistics
 from ..sync.events import SyncEventType
@@ -108,14 +113,40 @@ def test_read_user_logout(console_app):
 
 
 def test_maintenance(console_app, console_client, tmp_path, monkeypatch):
-    """In maintenance mode console is read-only, except sign in"""
+    """In maintenance mode console is read-only, except sign in which is recorded"""
     maintenance_file = tmp_path / "maintenance"
     maintenance_file.touch()
     monkeypatch.setitem(console_app.config, "MAINTENANCE_FILE", str(maintenance_file))
     assert console_client.get("/console/config").json["maintenance"] is True
     assert console_client.get("/console/users").status_code == 200
     assert console_client.post("/console/users", json={}).status_code == 503
+    user = User.query.filter_by(username=DEFAULT_USER[0]).first()
+    history_count = LoginHistory.query.filter_by(user_id=user.id).count()
     login_to_console(console_app.test_client(), *DEFAULT_USER)
+    assert LoginHistory.query.filter_by(user_id=user.id).count() == history_count + 1
+
+
+def test_extra_guard_paths(console_app, console_client, tmp_path, monkeypatch):
+    """Paths added by other editions via create_console_app are public or allowed in maintenance"""
+    assert console_app.config["CONSOLE_PUBLIC_PATHS"] == PUBLIC_PATHS
+    assert console_app.config["CONSOLE_MAINTENANCE_PATHS"] == MAINTENANCE_PATHS
+    anonymous = console_app.test_client()
+    assert anonymous.get("/console/users").status_code == 401
+    monkeypatch.setitem(
+        console_app.config, "CONSOLE_PUBLIC_PATHS", PUBLIC_PATHS | {"/console/users"}
+    )
+    assert anonymous.get("/console/users").status_code == 200
+
+    maintenance_file = tmp_path / "maintenance"
+    maintenance_file.touch()
+    monkeypatch.setitem(console_app.config, "MAINTENANCE_FILE", str(maintenance_file))
+    assert console_client.post("/console/users", json={}).status_code == 503
+    monkeypatch.setitem(
+        console_app.config,
+        "CONSOLE_MAINTENANCE_PATHS",
+        MAINTENANCE_PATHS | {"/console/users"},
+    )
+    assert console_client.post("/console/users", json={}).status_code == 400
 
 
 def test_latest_version(console_app, console_client, monkeypatch):

@@ -91,9 +91,7 @@ def login():
         abort(403, "You do not have access to console")
 
     login_user(user)
-    # no db writes are allowed in maintenance mode
-    if not os.path.isfile(current_app.config["MAINTENANCE_FILE"]):
-        LoginHistory.add_record(user.id, request)
+    LoginHistory.add_record(user.id, request)
     emit(
         AuthEventType.USER_LOGIN_SUCCEEDED,
         actor_id=user.id,

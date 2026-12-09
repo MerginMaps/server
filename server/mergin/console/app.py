@@ -3,10 +3,9 @@
 # SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-MerginMaps-Commercial
 
 import logging
-import os
-from typing import List
+from typing import Iterable, List
 
-from flask import Flask, abort, current_app, request
+from flask import Flask, abort, request
 from flask_login import LoginManager
 from flask_wtf.csrf import CSRFProtect
 from sqlalchemy import event
@@ -25,7 +24,12 @@ from ..sync.project_handler import ProjectHandler
 from ..sync.workspace import GlobalWorkspaceHandler
 from .commands import add_commands
 from .config import CONSOLE_PREFIX
-from .permissions import READ_METHODS, check_console_access
+from .permissions import (
+    MAINTENANCE_PATHS,
+    PUBLIC_PATHS,
+    check_console_access,
+    check_maintenance,
+)
 
 # settings always passed to console frontend via /console/config
 CONSOLE_PUBLIC_KEYS = [
@@ -49,12 +53,20 @@ def register(app: Flask) -> None:
     app.blueprints["console"] = app.blueprints.pop(CONSOLE_PREFIX)
 
 
-def create_console_app(public_keys: List[str] = None) -> Flask:
+def create_console_app(
+    public_keys: List[str] = None,
+    public_paths: Iterable[str] = (),
+    maintenance_paths: Iterable[str] = (),
+) -> Flask:
     """Create standalone console Flask app.
 
     It serves only console endpoints under /console. It shares session cookie with main app,
     but accepts only session authentication (no bearer tokens).
     Workspace and project handlers can be replaced by other editions.
+
+    :param public_keys: extra settings passed to console frontend via /console/config
+    :param public_paths: extra console paths available without signing in
+    :param maintenance_paths: extra console paths changing data allowed in maintenance mode
     """
     app = create_simple_app()
     for cfg in (
@@ -64,6 +76,10 @@ def create_console_app(public_keys: List[str] = None) -> Flask:
     ):
         app.config.from_object(cfg)
     app.config["CONSOLE_PUBLIC_KEYS"] = CONSOLE_PUBLIC_KEYS + (public_keys or [])
+    app.config["CONSOLE_PUBLIC_PATHS"] = PUBLIC_PATHS | frozenset(public_paths)
+    app.config["CONSOLE_MAINTENANCE_PATHS"] = MAINTENANCE_PATHS | frozenset(
+        maintenance_paths
+    )
 
     mail.init_app(app)
     CSRFProtect(app)
@@ -82,15 +98,7 @@ def create_console_app(public_keys: List[str] = None) -> Flask:
 
     add_commands(app)
 
-    @app.before_request
-    def check_maintenance():
-        if (
-            request.method not in READ_METHODS
-            and request.path != f"{CONSOLE_PREFIX}/login"
-            and os.path.isfile(current_app.config["MAINTENANCE_FILE"])
-        ):
-            abort(503, "Service unavailable due to maintenance, please try later")
-
+    app.before_request(check_maintenance)
     app.before_request(check_console_access)
 
     @app.errorhandler(Exception)

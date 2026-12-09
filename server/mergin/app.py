@@ -177,6 +177,12 @@ def create_app(public_keys: List[str] = None) -> Flask:
     from .sync.workspace import GlobalWorkspaceHandler
 
     app = create_simple_app().connexion_app
+    # paths (substrings) of requests changing data allowed in maintenance mode, other editions can add more
+    app.app.config["MAINTENANCE_ALLOWED_PATHS"] = (
+        "/project/by_names",
+        "/auth/login",
+        "/alive",
+    )
 
     app.add_api(
         "api.yaml",
@@ -232,11 +238,11 @@ def create_app(public_keys: List[str] = None) -> Flask:
 
     @app.app.before_request
     def check_maintenance():
-        allowed_endpoints = ["/project/by_names", "/auth/login", "/alive"]
+        allowed_paths = current_app.config["MAINTENANCE_ALLOWED_PATHS"]
         if (
             request.method in ["POST", "PUT", "PATCH", "DELETE"]
             and os.path.isfile(current_app.config["MAINTENANCE_FILE"])
-            and all(path not in request.path for path in allowed_endpoints)
+            and all(path not in request.path for path in allowed_paths)
         ):
             abort(503, "Service unavailable due to maintenance, please try later")
 

@@ -2,7 +2,6 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-MerginMaps-Commercial
 
-import os
 from connexion import NoContent
 from sqlalchemy import func
 from flask import request, current_app, jsonify, abort, session, g
@@ -241,8 +240,7 @@ def login():  # pylint: disable=W0613,W0612
         user = authenticate(form.login.data, form.password.data)
         if user and user.active:
             login_user(user)
-            if not os.path.isfile(current_app.config["MAINTENANCE_FILE"]):
-                LoginHistory.add_record(user.id, request)
+            LoginHistory.add_record(user.id, request)
             emit(
                 AuthEventType.USER_LOGIN_SUCCEEDED,
                 actor_id=user.id,
