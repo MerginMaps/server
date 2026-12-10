@@ -8,18 +8,17 @@ from typing import Optional, Tuple
 from flask import abort, current_app, request
 from flask_login import current_user
 
-from .config import CONSOLE_PREFIX
 
 # console endpoints available without signing in, other editions can add more (create_console_app)
 PUBLIC_PATHS = frozenset(
-    f"{CONSOLE_PREFIX}/{path}" for path in ("login", "csrf", "config", "latest-version")
+    f"/api/{path}" for path in ("login", "csrf", "config", "latest-version")
 )
 # console endpoints which do not change any data and need only read permission
-READ_PATHS = frozenset((f"{CONSOLE_PREFIX}/logout",))
+READ_PATHS = frozenset(("/api/logout",))
 READ_METHODS = frozenset(("GET", "HEAD", "OPTIONS"))
 # console endpoints changing data which are allowed in read-only maintenance mode,
 # other editions can add more (create_console_app)
-MAINTENANCE_PATHS = frozenset((f"{CONSOLE_PREFIX}/login",))
+MAINTENANCE_PATHS = frozenset(("/api/login",))
 
 
 def _access_error(permission: str) -> Optional[Tuple[str, int]]:
@@ -37,7 +36,7 @@ def check_console_access():
     """Fail closed guard for all console endpoints: any non-public endpoint needs console access
     and any request changing data needs write permission, regardless of endpoint decorators.
     """
-    if not request.path.startswith(CONSOLE_PREFIX + "/"):
+    if not request.path.startswith("/api/"):
         return None
     if request.path in current_app.config["CONSOLE_PUBLIC_PATHS"]:
         return None

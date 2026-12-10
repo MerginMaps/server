@@ -84,7 +84,7 @@ docker exec merginmaps-server flask console remove <username or email>
 Users with `read` permission can see everything in the console but cannot change anything. If `ENABLE_SUPERADMIN_ASSIGNMENT`
 is on (default), console users with `write` permission can also grant and revoke console permissions in the console.
 
-By default the console is served on the same domain as Mergin Maps: the admin web app at `/admin/` and its API at `/console/`.
+By default the console is served on the same domain as Mergin Maps: the admin web app at `/admin/` and its API at `/api/`.
 To serve it on its own domain (e.g. `console.company.com`), which you can for example restrict to your internal network or VPN:
 
 1. uncomment the `8083` port and the `console-nginx.conf` mount of the `proxy` service in [docker-compose.yml](./docker-compose.yml),

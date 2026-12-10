@@ -4,7 +4,7 @@ info:
   description: API of admin console, served by standalone console app. Requests need console session, except login, csrf, config and latest-version.
   version: "0.1"
 servers:
-  - url: /console
+  - url: /api
 tags:
   - name: session
     description: Console sign in and settings
