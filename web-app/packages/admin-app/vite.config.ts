@@ -85,7 +85,7 @@ export default defineConfig(({ mode }) => ({
       '/config': {
         target: `http://127.0.0.1:${serverPort}`
       },
-      '/console': {
+      '/api': {
         target: `http://127.0.0.1:${consolePort}`
       }
     },

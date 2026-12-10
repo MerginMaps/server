@@ -46,7 +46,7 @@ def _console_operations():
     for path, item in spec["paths"].items():
         for method, operation in item.items():
             if method in ("get", "post", "put", "patch", "delete"):
-                yield method, f"/console{path}", operation["operationId"]
+                yield method, f"/api{path}", operation["operationId"]
 
 
 def _refresh(user: User) -> User:
@@ -79,12 +79,12 @@ def test_login(console_app, data, expected):
     db.session.commit()
 
     client = console_app.test_client()
-    resp = client.post("/console/login", data=json.dumps(data), headers=json_headers)
+    resp = client.post("/api/login", data=json.dumps(data), headers=json_headers)
     assert resp.status_code == expected
     if expected == 200:
         assert resp.json["console_permission"] in ("read", "write")
         assert client.get_cookie("session")
-        assert client.get("/console/profile").status_code == 200
+        assert client.get("/api/profile").status_code == 200
 
 
 def test_login_audit(console_app, console_audit):
@@ -94,22 +94,22 @@ def test_login_audit(console_app, console_audit):
     e = console_audit.one(AuthEventType.USER_LOGIN_SUCCEEDED)
     assert e.metadata["app"] == "console"
 
-    client.post("/console/login", json={"login": "user", "password": "user"})
+    client.post("/api/login", json={"login": "user", "password": "user"})
     e = console_audit.one(AuthEventType.USER_LOGIN_FAILED)
     assert e.metadata["reason"] == "insufficient_permissions"
 
 
 def test_logout(console_client):
-    assert console_client.get("/console/profile").status_code == 200
-    assert console_client.post("/console/logout").status_code == 204
-    assert console_client.get("/console/profile").status_code == 401
+    assert console_client.get("/api/profile").status_code == 200
+    assert console_client.post("/api/logout").status_code == 204
+    assert console_client.get("/api/profile").status_code == 401
 
 
 def test_read_user_logout(console_app):
     add_user("reader", "reader", console_permission="read")
     client = console_app.test_client()
     login_to_console(client, "reader", "reader")
-    assert client.post("/console/logout").status_code == 204
+    assert client.post("/api/logout").status_code == 204
 
 
 def test_maintenance(console_app, console_client, tmp_path, monkeypatch):
@@ -117,9 +117,9 @@ def test_maintenance(console_app, console_client, tmp_path, monkeypatch):
     maintenance_file = tmp_path / "maintenance"
     maintenance_file.touch()
     monkeypatch.setitem(console_app.config, "MAINTENANCE_FILE", str(maintenance_file))
-    assert console_client.get("/console/config").json["maintenance"] is True
-    assert console_client.get("/console/users").status_code == 200
-    assert console_client.post("/console/users", json={}).status_code == 503
+    assert console_client.get("/api/config").json["maintenance"] is True
+    assert console_client.get("/api/users").status_code == 200
+    assert console_client.post("/api/users", json={}).status_code == 503
     user = User.query.filter_by(username=DEFAULT_USER[0]).first()
     history_count = LoginHistory.query.filter_by(user_id=user.id).count()
     login_to_console(console_app.test_client(), *DEFAULT_USER)
@@ -131,22 +131,22 @@ def test_extra_guard_paths(console_app, console_client, tmp_path, monkeypatch):
     assert console_app.config["CONSOLE_PUBLIC_PATHS"] == PUBLIC_PATHS
     assert console_app.config["CONSOLE_MAINTENANCE_PATHS"] == MAINTENANCE_PATHS
     anonymous = console_app.test_client()
-    assert anonymous.get("/console/users").status_code == 401
+    assert anonymous.get("/api/users").status_code == 401
     monkeypatch.setitem(
-        console_app.config, "CONSOLE_PUBLIC_PATHS", PUBLIC_PATHS | {"/console/users"}
+        console_app.config, "CONSOLE_PUBLIC_PATHS", PUBLIC_PATHS | {"/api/users"}
     )
-    assert anonymous.get("/console/users").status_code == 200
+    assert anonymous.get("/api/users").status_code == 200
 
     maintenance_file = tmp_path / "maintenance"
     maintenance_file.touch()
     monkeypatch.setitem(console_app.config, "MAINTENANCE_FILE", str(maintenance_file))
-    assert console_client.post("/console/users", json={}).status_code == 503
+    assert console_client.post("/api/users", json={}).status_code == 503
     monkeypatch.setitem(
         console_app.config,
         "CONSOLE_MAINTENANCE_PATHS",
-        MAINTENANCE_PATHS | {"/console/users"},
+        MAINTENANCE_PATHS | {"/api/users"},
     )
-    assert console_client.post("/console/users", json={}).status_code == 400
+    assert console_client.post("/api/users", json={}).status_code == 400
 
 
 def test_latest_version(console_app, console_client, monkeypatch):
@@ -158,19 +158,19 @@ def test_latest_version(console_app, console_client, monkeypatch):
             return {"ce": {"version": "2030.1.2", "info_url": "https://example.com"}}
 
     monkeypatch.setattr("mergin.controller.requests.get", lambda url: _Resp())
-    resp = console_client.get("/console/latest-version")
+    resp = console_client.get("/api/latest-version")
     assert resp.status_code == 200
     assert (resp.json["major"], resp.json["minor"], resp.json["fix"]) == (2030, 1, 2)
     # public as /v1/latest-version, it is shown on sign in page too
-    assert console_app.test_client().get("/console/latest-version").status_code == 200
+    assert console_app.test_client().get("/api/latest-version").status_code == 200
 
 
 def test_public_endpoints(console_app):
     client = console_app.test_client()
-    resp = client.get("/console/csrf")
+    resp = client.get("/api/csrf")
     assert resp.status_code == 200
     assert resp.json["csrf"] == resp.headers["X-CSRF-Token"]
-    resp = client.get("/console/config")
+    resp = client.get("/api/config")
     assert resp.status_code == 200
     # only settings used by admin app
     assert set(resp.json.keys()) == {
@@ -186,8 +186,8 @@ def test_public_endpoints(console_app):
     }
     assert resp.json["maintenance"] is False
     assert resp.json["enable_superadmin_assignment"] is True
-    assert client.get("/console/profile").status_code == 401
-    assert client.get("/console/users").status_code == 401
+    assert client.get("/api/profile").status_code == 401
+    assert client.get("/api/users").status_code == 401
 
 
 def test_shared_session_from_main_app(client, console_app):
@@ -196,13 +196,13 @@ def test_shared_session_from_main_app(client, console_app):
     main_session = client.get_cookie("session", domain="localhost.localdomain")
     assert main_session
     console.set_cookie("session", main_session.value)
-    assert console.get("/console/profile").status_code == 200
+    assert console.get("/api/profile").status_code == 200
 
     add_user("user", "user")
     login(client, "user", "user")
     user_session = client.get_cookie("session", domain="localhost.localdomain")
     console.set_cookie("session", user_session.value)
-    assert console.get("/console/profile").status_code == 403
+    assert console.get("/api/profile").status_code == 403
 
 
 def test_shared_session_from_console(app, console_client):
@@ -218,7 +218,7 @@ def test_bearer_token_not_accepted(app, console_app):
     user = User.query.filter_by(username=DEFAULT_USER[0]).first()
     token, _ = generate_bearer_token(app, user, 3600)
     client = console_app.test_client()
-    resp = client.get("/console/profile", headers={"Authorization": f"Bearer {token}"})
+    resp = client.get("/api/profile", headers={"Authorization": f"Bearer {token}"})
     assert resp.status_code == 401
 
 
@@ -226,27 +226,27 @@ def test_csrf(console_app, monkeypatch):
     monkeypatch.setitem(console_app.config, "WTF_CSRF_ENABLED", True)
     client = console_app.test_client()
     data = {"login": DEFAULT_USER[0], "password": DEFAULT_USER[1]}
-    assert client.post("/console/login", json=data).status_code == 400
-    token = client.get("/console/csrf").json["csrf"]
-    resp = client.post("/console/login", json=data, headers={"X-CSRF-Token": token})
+    assert client.post("/api/login", json=data).status_code == 400
+    token = client.get("/api/csrf").json["csrf"]
+    resp = client.post("/api/login", json=data, headers={"X-CSRF-Token": token})
     assert resp.status_code == 200
 
 
 def test_permission_revoked(console_client):
     """Console access is checked on every request, removed permission applies immediately"""
     user = User.query.filter_by(username=DEFAULT_USER[0]).first()
-    assert console_client.get("/console/profile").status_code == 200
+    assert console_client.get("/api/profile").status_code == 200
     user.console_permission.permission = ConsolePermissionLevel.READ
     db.session.commit()
-    assert console_client.get("/console/profile").json["console_permission"] == "read"
-    assert console_client.post("/console/users", json={}).status_code == 403
+    assert console_client.get("/api/profile").json["console_permission"] == "read"
+    assert console_client.post("/api/users", json={}).status_code == 403
     db.session.delete(user.console_permission)
     db.session.commit()
-    assert console_client.get("/console/profile").status_code == 403
+    assert console_client.get("/api/profile").status_code == 403
     db.session.add(ConsolePermission(user.id, ConsolePermissionLevel.WRITE))
     user.active = False
     db.session.commit()
-    assert console_client.get("/console/profile").status_code == 401
+    assert console_client.get("/api/profile").status_code == 401
 
 
 def _call_console_operations(client, skip=()):
@@ -280,9 +280,7 @@ def test_read_user_access(console_app):
     add_user("reader", "reader", console_permission="read")
     client = console_app.test_client()
     login_to_console(client, "reader", "reader")
-    for method, path, resp in _call_console_operations(
-        client, skip=("/console/logout",)
-    ):
+    for method, path, resp in _call_console_operations(client, skip=("/api/logout",)):
         if method == "get":
             assert resp.status_code != 403, path
         else:
@@ -306,7 +304,7 @@ test_user_reg_data = [
 @pytest.mark.parametrize("email,pwd,expected", test_user_reg_data)
 def test_create_user(console_client, email, pwd, expected):
     data = {"email": email, "password": pwd, "confirm": pwd}
-    resp = console_client.post("/console/users", json=data)
+    resp = console_client.post("/api/users", json=data)
     assert resp.status_code == expected
     if expected == 201:
         user = User.query.filter_by(email=email.strip()).first()
@@ -330,7 +328,7 @@ def test_list_users(console_client):
     deleted_inactive.active = False
     db.session.commit()
 
-    url = "/console/users?page=1&per_page=10"
+    url = "/api/users?page=1&per_page=10"
     resp = console_client.get(url)
     usernames = [user["username"] for user in resp.json["items"]]
     assert resp.json["count"] == 5
@@ -351,21 +349,21 @@ def test_list_users(console_client):
     resp = console_client.get(url + "&like=@mergin.com")
     assert resp.json["count"] == 5
     # invalid paging
-    assert console_client.get("/console/users?page=2&per_page=10").status_code == 404
+    assert console_client.get("/api/users?page=2&per_page=10").status_code == 404
 
 
 def test_get_user(console_client):
     user = add_user("alice", "tests")
-    resp = console_client.get(f"/console/users/{user.username}")
+    resp = console_client.get(f"/api/users/{user.username}")
     assert resp.status_code == 200
     assert resp.json["username"] == "alice"
     assert resp.json["console_permission"] is None
-    assert console_client.get("/console/users/unknown").status_code == 404
+    assert console_client.get("/api/users/unknown").status_code == 404
 
 
 def test_update_user(console_client, console_audit):
     user = add_user("alice", "tests")
-    url = f"/console/users/{user.username}"
+    url = f"/api/users/{user.username}"
     resp = console_client.patch(url, json={"active": False})
     assert resp.status_code == 200
     assert not _refresh(user).active
@@ -380,15 +378,13 @@ def test_update_user(console_client, console_audit):
     resp = console_client.patch(url, json={"is_admin": True})
     assert resp.status_code == 400
     # console user cannot deactivate themselves
-    resp = console_client.patch(
-        f"/console/users/{DEFAULT_USER[0]}", json={"active": False}
-    )
+    resp = console_client.patch(f"/api/users/{DEFAULT_USER[0]}", json={"active": False})
     assert resp.status_code == 400
 
 
 def test_delete_user(console_client, console_audit):
     user = add_user("tests", "tests")
-    resp = console_client.delete(f"/console/users/{user.username}")
+    resp = console_client.delete(f"/api/users/{user.username}")
     assert resp.status_code == 204
     db.session.expire_all()
     assert not User.query.filter_by(username="tests").count()
@@ -402,11 +398,11 @@ def test_delete_user(console_client, console_audit):
     assert e.target_user_id == user.id
     assert e.metadata["target_email"] == "tests@mergin.com"
 
-    assert console_client.delete("/console/users/tests").status_code == 404
+    assert console_client.delete("/api/users/tests").status_code == 404
     # user with console permission or themselves cannot be deleted
     add_user("reader", "reader", console_permission="read")
-    assert console_client.delete("/console/users/reader").status_code == 400
-    assert console_client.delete(f"/console/users/{DEFAULT_USER[0]}").status_code == 400
+    assert console_client.delete("/api/users/reader").status_code == 400
+    assert console_client.delete(f"/api/users/{DEFAULT_USER[0]}").status_code == 400
 
 
 def test_delete_user_removal_error(console_client, console_app, monkeypatch):
@@ -415,7 +411,7 @@ def test_delete_user_removal_error(console_client, console_app, monkeypatch):
     monkeypatch.setattr(
         console_app.ws_handler, "user_removal_error", lambda user: "Still an owner"
     )
-    resp = console_client.delete(f"/console/users/{user.username}")
+    resp = console_client.delete(f"/api/users/{user.username}")
     assert resp.status_code == 400
     assert resp.json["detail"] == "Still an owner"
     assert _refresh(user).active
@@ -426,13 +422,13 @@ def test_closed_account_by_user(console_client, client):
     user = add_user("alice", "pwd")
     login(client, "alice", "pwd")
     assert client.delete("/v1/user").status_code == 204
-    resp = console_client.get(f"/console/users/{user.username}")
+    resp = console_client.get(f"/api/users/{user.username}")
     assert resp.json["scheduled_removal"]
     # email is still occupied
     data = {"email": user.email, "password": "Pwd123###", "confirm": "Pwd123###"}
-    assert console_client.post("/console/users", json=data).status_code == 400
+    assert console_client.post("/api/users", json=data).status_code == 400
     # console admin can re-enable account
-    url = f"/console/users/{user.username}"
+    url = f"/api/users/{user.username}"
     assert console_client.patch(url, json={"active": True}).status_code == 200
     user = _refresh(user)
     assert user.active and not user.inactive_since
@@ -449,7 +445,7 @@ def test_closed_account_by_user(console_client, client):
 
 def test_set_console_permission(console_client, console_audit):
     user = add_user("alice", "tests")
-    url = f"/console/users/{user.username}/console-permission"
+    url = f"/api/users/{user.username}/console-permission"
     resp = console_client.put(url, json={"permission": "read"})
     assert resp.status_code == 200
     assert resp.json["console_permission"] == "read"
@@ -483,7 +479,7 @@ def test_set_console_permission(console_client, console_audit):
 
 def test_set_console_permission_checks(console_client, console_app, monkeypatch):
     user = add_user("alice", "tests")
-    url = f"/console/users/{user.username}/console-permission"
+    url = f"/api/users/{user.username}/console-permission"
     # inactive user
     user.active = False
     db.session.commit()
@@ -491,12 +487,12 @@ def test_set_console_permission_checks(console_client, console_app, monkeypatch)
     user.active = True
     db.session.commit()
     # own permission
-    own_url = f"/console/users/{DEFAULT_USER[0]}/console-permission"
+    own_url = f"/api/users/{DEFAULT_USER[0]}/console-permission"
     assert console_client.put(own_url, json={"permission": "read"}).status_code == 400
     assert console_client.delete(own_url).status_code == 400
     assert (
         console_client.put(
-            "/console/users/unknown/console-permission", json={"permission": "read"}
+            "/api/users/unknown/console-permission", json={"permission": "read"}
         ).status_code
         == 404
     )
@@ -504,15 +500,14 @@ def test_set_console_permission_checks(console_client, console_app, monkeypatch)
     monkeypatch.setitem(console_app.config, "ENABLE_SUPERADMIN_ASSIGNMENT", False)
     assert console_client.put(url, json={"permission": "read"}).status_code == 403
     assert (
-        console_client.get("/console/config").json["enable_superadmin_assignment"]
-        is False
+        console_client.get("/api/config").json["enable_superadmin_assignment"] is False
     )
 
 
 def test_change_other_writer(console_client):
     """Console writer can downgrade or remove another writer, the signed-in writer always remains"""
     writer = add_user("writer", "writer", console_permission="write")
-    url = f"/console/users/{writer.username}/console-permission"
+    url = f"/api/users/{writer.username}/console-permission"
     assert console_client.put(url, json={"permission": "read"}).status_code == 200
     assert ConsolePermission.write_users_count() == 1
     assert console_client.delete(url).status_code == 204
@@ -533,7 +528,7 @@ def test_server_usage(console_client, client):
     project.set_role(user.id, ProjectRole.READER)
     db.session.commit()
     upload_file_to_project(project, "test.txt", client)
-    resp = console_client.get("/console/usage")
+    resp = console_client.get("/api/usage")
     assert resp.status_code == 200
     assert resp.json["users"] == 2
     assert resp.json["workspaces"] == 1
@@ -543,18 +538,18 @@ def test_server_usage(console_client, client):
     assert resp.json["editors"] == 1
     project.set_role(user.id, ProjectRole.EDITOR)
     db.session.commit()
-    assert console_client.get("/console/usage").json["editors"] == 2
+    assert console_client.get("/api/usage").json["editors"] == 2
     user.inactivate()
     user.anonymize()
     project.delete()
-    resp = console_client.get("/console/usage")
+    resp = console_client.get("/api/usage")
     assert resp.json["editors"] == 1
     assert resp.json["users"] == 1
     assert resp.json["projects"] == 1
 
 
 def test_download_report(app, console_client, monkeypatch):
-    url = "/console/reports"
+    url = "/api/reports"
     assert console_client.get(url).status_code == 400
     # bad date format
     resp = console_client.get(f"{url}?date_from=2021-01-01T00:00:00&date_to=2021-01-01")
@@ -587,7 +582,7 @@ def test_download_report(app, console_client, monkeypatch):
 def test_list_projects(console_client):
     user = User.query.filter_by(username="mergin").first()
     # there is already default project
-    resp = console_client.get("/console/projects?page=1&per_page=10")
+    resp = console_client.get("/api/projects?page=1&per_page=10")
     assert resp.status_code == 200
     assert resp.json["count"] == 1
     # mark as inactive
@@ -599,7 +594,7 @@ def test_list_projects(console_client):
     for i in range(14):
         create_project("foo" + str(i), test_workspace, user)
 
-    url = "/console/projects?page=1&per_page=10&order_params=name ASC"
+    url = "/api/projects?page=1&per_page=10&order_params=name ASC"
     resp = console_client.get(url)
     assert resp.json["count"] == 15
     projects = resp.json["items"]
@@ -608,23 +603,23 @@ def test_list_projects(console_client):
     assert "v0" == projects[9]["version"]
 
     resp = console_client.get(
-        "/console/projects?page=1&per_page=10&order_params=removed_at ASC"
+        "/api/projects?page=1&per_page=10&order_params=removed_at ASC"
     )
     assert resp.json["items"][0]["name"] == p.name
     assert resp.json["items"][0]["removed_by"] == "mergin"
     resp = console_client.get(
-        "/console/projects?page=1&per_page=15&order_params=created DESC"
+        "/api/projects?page=1&per_page=15&order_params=created DESC"
     )
     assert resp.json["items"][0]["name"] == "foo13"
-    resp = console_client.get("/console/projects?page=1&per_page=15&like=12")
+    resp = console_client.get("/api/projects?page=1&per_page=15&like=12")
     assert [i["name"] for i in resp.json["items"]] == ["foo12"]
-    resp = console_client.get("/console/projects?page=1&per_page=15&like=invalid")
+    resp = console_client.get("/api/projects?page=1&per_page=15&like=invalid")
     assert len(resp.json["items"]) == 0
-    resp = console_client.get("/console/projects?page=1&per_page=15&like=mergin")
+    resp = console_client.get("/api/projects?page=1&per_page=15&like=mergin")
     assert len(resp.json["items"]) == 15
     # delete project permanently
     p.delete()
-    resp = console_client.get("/console/projects?page=1&per_page=15&like=mergin")
+    resp = console_client.get("/api/projects?page=1&per_page=15&like=mergin")
     assert len(resp.json["items"]) == 14
 
 
@@ -632,7 +627,7 @@ def test_get_project(client, console_client):
     project = Project.query.filter_by(
         workspace_id=test_workspace_id, name=test_project
     ).first()
-    resp = console_client.get(f"/console/projects/{project.id}")
+    resp = console_client.get(f"/api/projects/{project.id}")
     assert resp.status_code == 200
     assert resp.json["id"] == str(project.id)
     assert resp.json["name"] == test_project
@@ -642,16 +637,16 @@ def test_get_project(client, console_client):
 
     # project marked for removal is still available in console
     client.post(f"/v2/projects/{project.id}/scheduleDelete")
-    resp = console_client.get(f"/console/projects/{project.id}")
+    resp = console_client.get(f"/api/projects/{project.id}")
     assert resp.status_code == 200
     assert resp.json["removed_at"]
     assert resp.json["removed_by"] == DEFAULT_USER[0]
 
     # permanently deleted project is gone
-    console_client.delete(f"/console/projects/{project.id}")
-    assert console_client.get(f"/console/projects/{project.id}").status_code == 404
-    assert console_client.get("/console/projects/invalid").status_code == 404
-    resp = console_client.get("/console/projects/00000000-0000-0000-0000-000000000000")
+    console_client.delete(f"/api/projects/{project.id}")
+    assert console_client.get(f"/api/projects/{project.id}").status_code == 404
+    assert console_client.get("/api/projects/invalid").status_code == 404
+    resp = console_client.get("/api/projects/00000000-0000-0000-0000-000000000000")
     assert resp.status_code == 404
 
 
@@ -659,11 +654,11 @@ def test_restore_project(client, console_client, console_audit, diff_project):
     """Test project deleted by user and restored in console"""
     project_dir = diff_project.storage.project_dir
     client.delete(f"/v1/project/{diff_project.workspace.name}/{diff_project.name}")
-    resp = console_client.get("/console/projects?page=1&per_page=10")
+    resp = console_client.get("/api/projects?page=1&per_page=10")
     assert resp.json["count"] == 1
     assert resp.json["items"][0]["removed_at"]
 
-    resp = console_client.post(f"/console/projects/{diff_project.id}/restore")
+    resp = console_client.post(f"/api/projects/{diff_project.id}/restore")
     assert resp.status_code == 201
     db.session.expire_all()
     project = db.session.get(Project, diff_project.id)
@@ -675,13 +670,13 @@ def test_restore_project(client, console_client, console_audit, diff_project):
         == project.id
     )
     # restoring active project is no-op
-    resp = console_client.post(f"/console/projects/{diff_project.id}/restore")
+    resp = console_client.post(f"/api/projects/{diff_project.id}/restore")
     assert resp.status_code == 201
     resp = console_client.post(
-        "/console/projects/00000000-0000-0000-0000-000000000000/restore"
+        "/api/projects/00000000-0000-0000-0000-000000000000/restore"
     )
     assert resp.status_code == 404
-    assert console_client.post("/console/projects/invalid/restore").status_code == 404
+    assert console_client.post("/api/projects/invalid/restore").status_code == 404
 
 
 def test_delete_project(client, console_client):
@@ -691,7 +686,7 @@ def test_delete_project(client, console_client):
     project_id = project.id
     project_dir = project.storage.project_dir
     # active project is deleted immediately
-    assert console_client.delete(f"/console/projects/{project_id}").status_code == 204
+    assert console_client.delete(f"/api/projects/{project_id}").status_code == 204
     db.session.expire_all()
     project = db.session.get(Project, project_id)
     assert project.storage_params is None and project.removed_at
@@ -699,15 +694,15 @@ def test_delete_project(client, console_client):
         project.removed_by == User.query.filter_by(username=DEFAULT_USER[0]).first().id
     )
     assert not os.path.exists(project_dir)
-    assert console_client.delete(f"/console/projects/{project_id}").status_code == 404
-    assert console_client.delete("/console/projects/invalid").status_code == 404
+    assert console_client.delete(f"/api/projects/{project_id}").status_code == 404
+    assert console_client.delete("/api/projects/invalid").status_code == 404
 
     # project marked for removal by user
     owner = add_user("owner", "owner")
     project = create_project("removed", create_workspace(), owner)
     project_id = project.id
     assert client.post(f"/v2/projects/{project_id}/scheduleDelete").status_code == 204
-    assert console_client.delete(f"/console/projects/{project_id}").status_code == 204
+    assert console_client.delete(f"/api/projects/{project_id}").status_code == 204
 
 
 # ---------------------------------------------------------------------------
@@ -780,7 +775,7 @@ def test_main_app_admin_routes_removed(client):
     assert client.get("/app/admin/usage").status_code == 404
     assert client.get("/app/admin/report").status_code == 404
     assert client.post("/app/admin/login", json={}).status_code in (404, 405)
-    assert client.get("/console/profile").status_code == 404
+    assert client.get("/api/profile").status_code == 404
 
 
 def test_main_app_startup_data(app, client):

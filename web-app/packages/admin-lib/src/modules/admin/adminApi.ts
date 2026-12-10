@@ -27,26 +27,26 @@ import {
 
 export const AdminApi = {
   login: (data: LoginData): Promise<AxiosResponse<UserResponse>> => {
-    return AdminModule.httpService.post('/console/login', data)
+    return AdminModule.httpService.post('/api/login', data)
   },
 
   logout: (): Promise<AxiosResponse<void>> => {
-    return AdminModule.httpService.post('/console/logout')
+    return AdminModule.httpService.post('/api/logout')
   },
 
   /** Signed-in console user with console permission (401 / 403 without console access) */
   fetchConsoleUser: (): Promise<AxiosResponse<UserResponse>> => {
-    return AdminModule.httpService.get('/console/profile')
+    return AdminModule.httpService.get('/api/profile')
   },
 
   /** CSRF token for console requests changing data, also returned in X-CSRF-Token header */
   fetchCsrf(): Promise<AxiosResponse<{ csrf: string }>> {
-    return AdminModule.httpService.get('/console/csrf')
+    return AdminModule.httpService.get('/api/csrf')
   },
 
   /** Console settings, available without signing in */
   fetchConsoleConfig(): Promise<AxiosResponse<ConsoleConfigResponse>> {
-    return AdminModule.httpService.get('/console/config')
+    return AdminModule.httpService.get('/api/config')
   },
 
   async setConsolePermission(
@@ -54,7 +54,7 @@ export const AdminApi = {
     permission: ConsolePermission
   ): Promise<AxiosResponse<UserResponse>> {
     return AdminModule.httpService.put(
-      `/console/users/${username}/console-permission`,
+      `/api/users/${username}/console-permission`,
       { permission }
     )
   },
@@ -63,7 +63,7 @@ export const AdminApi = {
     username: string
   ): Promise<AxiosResponse<void>> {
     return AdminModule.httpService.delete(
-      `/console/users/${username}/console-permission`
+      `/api/users/${username}/console-permission`
     )
   },
 
@@ -71,18 +71,18 @@ export const AdminApi = {
     params: PaginatedUsersParams,
     signal?: AbortSignal
   ): Promise<AxiosResponse<UsersResponse>> {
-    return AdminModule.httpService.get(`/console/users`, { params, signal })
+    return AdminModule.httpService.get(`/api/users`, { params, signal })
   },
 
   async fetchUserByName(
     username: string
   ): Promise<AxiosResponse<UserResponse>> {
-    return AdminModule.httpService?.get(`/console/users/${username}`)
+    return AdminModule.httpService?.get(`/api/users/${username}`)
   },
 
   async deleteUser(username: number): Promise<AxiosResponse<void>> {
     return AdminModule.httpService.delete(
-      `/console/users/${username}` /*, {
+      `/api/users/${username}` /*, {
       ...(withRetry ? getDefaultRetryOptions() : {})
     } */
     )
@@ -93,7 +93,7 @@ export const AdminApi = {
     data: UpdateUserData
   ): Promise<AxiosResponse<UserResponse>> {
     return AdminModule.httpService.patch(
-      `/console/users/${username}`,
+      `/api/users/${username}`,
       data /*,
       {
         ...(withRetry ? getDefaultRetryOptions() : {})
@@ -104,24 +104,27 @@ export const AdminApi = {
   async getLatestServerVersion(): Promise<
     AxiosResponse<LatestServerVersionResponse>
   > {
-    return AdminModule.httpService.get('/console/latest-version')
+    return AdminModule.httpService.get('/api/latest-version')
   },
 
   async createUser(
     data: CreateUserData
   ): Promise<AxiosResponse<UserProfileResponse>> {
-    return AdminModule.httpService.post(`/console/users`, data)
+    return AdminModule.httpService.post(`/api/users`, data)
   },
 
   async getProject(id: string): Promise<AxiosResponse<AdminProjectListItem>> {
-    return AdminModule.httpService.get(`/console/projects/${id}`)
+    return AdminModule.httpService.get(`/api/projects/${id}`)
   },
 
   async getProjects(
     params: PaginatedAdminProjectsParams,
     signal?: AbortSignal
   ): Promise<AxiosResponse<PaginatedAdminProjectsResponse>> {
-    return AdminModule.httpService.get('/console/projects', { params, signal })
+    return AdminModule.httpService.get('/api/projects', {
+      params,
+      signal
+    })
   },
 
   /**
@@ -130,7 +133,7 @@ export const AdminApi = {
    * @return Result promise
    */
   async deleteProject(id: string): Promise<AxiosResponse<void>> {
-    return await AdminModule.httpService.delete(`/console/projects/${id}`)
+    return await AdminModule.httpService.delete(`/api/projects/${id}`)
   },
 
   /**
@@ -140,20 +143,20 @@ export const AdminApi = {
    */
   async restoreProject(id: string): Promise<AxiosResponse<void>> {
     return await AdminModule.httpService.post(
-      `/console/projects/${id}/restore`,
+      `/api/projects/${id}/restore`,
       null
     )
   },
 
   async getServerUsage(): Promise<AxiosResponse<ServerUsageResponse>> {
-    return AdminModule.httpService.get('/console/usage')
+    return AdminModule.httpService.get('/api/usage')
   },
 
   /**
    * Create url for csv file with server statistics
    */
   contructDownloadStatisticsUrl(): string {
-    return AdminModule.httpService.absUrl('/console/reports')
+    return AdminModule.httpService.absUrl('/api/reports')
   },
 
   async downloadStatistics(

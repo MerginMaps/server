@@ -23,7 +23,6 @@ from ..sync.listeners import register_listeners as register_sync_listeners
 from ..sync.project_handler import ProjectHandler
 from ..sync.workspace import GlobalWorkspaceHandler
 from .commands import add_commands
-from .config import CONSOLE_PREFIX
 from .permissions import (
     MAINTENANCE_PATHS,
     PUBLIC_PATHS,
@@ -31,7 +30,7 @@ from .permissions import (
     check_maintenance,
 )
 
-# settings always passed to console frontend via /console/config
+# settings always passed to console frontend via /api/config
 CONSOLE_PUBLIC_KEYS = [
     "ENABLE_SUPERADMIN_ASSIGNMENT",
     "MERGIN_BASE_URL",
@@ -44,13 +43,13 @@ def register(app: Flask) -> None:
     """Register console API (CE endpoints) in Flask app"""
     app.connexion_app.add_api(
         "console/api.yaml",
-        base_path=CONSOLE_PREFIX,
+        base_path="/api",
         options={"swagger_ui": False, "serve_spec": False},
         validate_responses=True,
     )
     # rename blueprint registered with "base_path" name, like for other modules
-    app.blueprints[CONSOLE_PREFIX].name = "console"
-    app.blueprints["console"] = app.blueprints.pop(CONSOLE_PREFIX)
+    app.blueprints["/api"].name = "console"
+    app.blueprints["console"] = app.blueprints.pop("/api")
 
 
 def create_console_app(
@@ -60,11 +59,11 @@ def create_console_app(
 ) -> Flask:
     """Create standalone console Flask app.
 
-    It serves only console endpoints under /console. It shares session cookie with main app,
+    It serves only console endpoints under /api. It shares session cookie with main app,
     but accepts only session authentication (no bearer tokens).
     Workspace and project handlers can be replaced by other editions.
 
-    :param public_keys: extra settings passed to console frontend via /console/config
+    :param public_keys: extra settings passed to console frontend via /api/config
     :param public_paths: extra console paths available without signing in
     :param maintenance_paths: extra console paths changing data allowed in maintenance mode
     """

@@ -122,7 +122,7 @@ def test_delete_after_schedule(client, console_client):
     # project scheduled for removal can be deleted permanently only in console
     response = client.delete(f"v2/projects/{project.id}")
     assert response.status_code == 403
-    response = console_client.delete(f"/console/projects/{project.id}")
+    response = console_client.delete(f"/api/projects/{project.id}")
     assert response.status_code == 204
 
 
