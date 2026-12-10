@@ -92,7 +92,7 @@ export interface ConsoleRouteParams {
   username?: string
 }
 
-/** Console settings (`GET /console/config`), other editions can add keys */
+/** Console settings (`GET /api/config`), other editions can add keys */
 export interface ConsoleConfig {
   major: number | null
   minor: number | null

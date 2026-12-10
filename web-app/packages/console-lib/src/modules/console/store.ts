@@ -34,7 +34,7 @@ import {
 
 export interface ConsoleState {
   loading: boolean
-  /** Console settings (`GET /console/config`) */
+  /** Console settings (`GET /api/config`) */
   config: ConsoleConfig | null
   users: {
     items: UserResponse[]

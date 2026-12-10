@@ -14,7 +14,7 @@ async function main() {
   createPiniaInstance()
   const pinia = getPiniaInstance()
 
-  // Console talks only to the standalone console backend (/console/*), the
+  // Console talks only to the standalone console backend (/api/*), the
   // http service of @mergin/lib is shared (CSRF token, interceptors).
   // Notification and form stores of @mergin/lib work without init.
   moduleUtils.initializeAppModule(ConsoleModule, {

@@ -53,7 +53,7 @@ export default defineConfig(({ mode }) => ({
   },
   server: {
     proxy: {
-      '/console': consoleBackend
+      '/api': consoleBackend
     },
     watch: {
       ignored: ['!**/node_modules/@mergin/**']

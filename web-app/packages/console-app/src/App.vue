@@ -62,13 +62,10 @@ watch(serverError, showServerError)
 onMounted(() => showServerError(serverError.value))
 
 // read-only mode blocks changes (except sign in), expired CSRF token is refreshed
-initRequestInterceptors(
-  () => consoleStore.config?.maintenance,
-  ['/console/login']
-)
+initRequestInterceptors(() => consoleStore.config?.maintenance, ['/api/login'])
 initResponseInterceptors(() => {
   if (sessionStore.isLoggedIn) {
     sessionStore.setUser(null)
   }
-}, '/console/csrf')
+}, '/api/csrf')
 </script>

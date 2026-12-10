@@ -12,18 +12,18 @@ import { ConsoleModule } from '@/modules/console/module'
 export const SessionApi = {
   /** CSRF token, returned also in `X-CSRF-Token` response header */
   getCsrf(): Promise<AxiosResponse<{ csrf: string }>> {
-    return ConsoleModule.httpService.get('/console/csrf')
+    return ConsoleModule.httpService.get('/api/csrf')
   },
 
   getProfile(): Promise<AxiosResponse<ConsoleUser>> {
-    return ConsoleModule.httpService.get('/console/profile')
+    return ConsoleModule.httpService.get('/api/profile')
   },
 
   login(data: ConsoleLoginData): Promise<AxiosResponse<ConsoleUser>> {
-    return ConsoleModule.httpService.post('/console/login', data)
+    return ConsoleModule.httpService.post('/api/login', data)
   },
 
   logout(): Promise<AxiosResponse<void>> {
-    return ConsoleModule.httpService.post('/console/logout')
+    return ConsoleModule.httpService.post('/api/logout')
   }
 }

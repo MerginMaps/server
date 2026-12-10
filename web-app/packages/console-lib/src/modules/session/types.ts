@@ -4,7 +4,7 @@
 
 export type ConsolePermission = 'read' | 'write'
 
-/** Signed-in console user (`GET /console/profile`) */
+/** Signed-in console user (`GET /api/profile`) */
 export interface ConsoleUser {
   id: number
   username: string

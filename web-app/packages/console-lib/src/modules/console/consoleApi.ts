@@ -29,7 +29,7 @@ import {
 export const ConsoleApi = {
   /** Console settings, available without signing in */
   async getConfig(): Promise<AxiosResponse<ConsoleConfig>> {
-    return ConsoleModule.httpService.get('/console/config')
+    return ConsoleModule.httpService.get('/api/config')
   },
 
   async setConsolePermission(
@@ -37,7 +37,7 @@ export const ConsoleApi = {
     permission: ConsolePermission
   ): Promise<AxiosResponse<UserResponse>> {
     return ConsoleModule.httpService.put(
-      `/console/users/${username}/console-permission`,
+      `/api/users/${username}/console-permission`,
       { permission }
     )
   },
@@ -46,7 +46,7 @@ export const ConsoleApi = {
     username: string
   ): Promise<AxiosResponse<void>> {
     return ConsoleModule.httpService.delete(
-      `/console/users/${username}/console-permission`
+      `/api/users/${username}/console-permission`
     )
   },
 
@@ -54,47 +54,47 @@ export const ConsoleApi = {
     params: PaginatedUsersParams,
     signal?: AbortSignal
   ): Promise<AxiosResponse<UsersResponse>> {
-    return ConsoleModule.httpService.get(`/console/users`, { params, signal })
+    return ConsoleModule.httpService.get(`/api/users`, { params, signal })
   },
 
   async fetchUserByName(
     username: string
   ): Promise<AxiosResponse<UserResponse>> {
-    return ConsoleModule.httpService.get(`/console/users/${username}`)
+    return ConsoleModule.httpService.get(`/api/users/${username}`)
   },
 
   async deleteUser(username: string): Promise<AxiosResponse<void>> {
-    return ConsoleModule.httpService.delete(`/console/users/${username}`)
+    return ConsoleModule.httpService.delete(`/api/users/${username}`)
   },
 
   async updateUser(
     username: string,
     data: UpdateUserData
   ): Promise<AxiosResponse<UserResponse>> {
-    return ConsoleModule.httpService.patch(`/console/users/${username}`, data)
+    return ConsoleModule.httpService.patch(`/api/users/${username}`, data)
   },
 
   async getLatestServerVersion(): Promise<
     AxiosResponse<LatestServerVersionResponse>
   > {
-    return ConsoleModule.httpService.get('/console/latest-version')
+    return ConsoleModule.httpService.get('/api/latest-version')
   },
 
   async createUser(
     data: CreateUserData
   ): Promise<AxiosResponse<UserProfileResponse>> {
-    return ConsoleModule.httpService.post(`/console/users`, data)
+    return ConsoleModule.httpService.post(`/api/users`, data)
   },
 
   async getProject(id: string): Promise<AxiosResponse<ConsoleProjectListItem>> {
-    return ConsoleModule.httpService.get(`/console/projects/${id}`)
+    return ConsoleModule.httpService.get(`/api/projects/${id}`)
   },
 
   async getProjects(
     params: PaginatedConsoleProjectsParams,
     signal?: AbortSignal
   ): Promise<AxiosResponse<PaginatedConsoleProjectsResponse>> {
-    return ConsoleModule.httpService.get('/console/projects', {
+    return ConsoleModule.httpService.get('/api/projects', {
       params,
       signal
     })
@@ -102,24 +102,21 @@ export const ConsoleApi = {
 
   /** Permanently delete project */
   async deleteProject(id: string): Promise<AxiosResponse<void>> {
-    return ConsoleModule.httpService.delete(`/console/projects/${id}`)
+    return ConsoleModule.httpService.delete(`/api/projects/${id}`)
   },
 
   /** Restore removed project */
   async restoreProject(id: string): Promise<AxiosResponse<void>> {
-    return ConsoleModule.httpService.post(
-      `/console/projects/${id}/restore`,
-      null
-    )
+    return ConsoleModule.httpService.post(`/api/projects/${id}/restore`, null)
   },
 
   async getServerUsage(): Promise<AxiosResponse<ServerUsageResponse>> {
-    return ConsoleModule.httpService.get('/console/usage')
+    return ConsoleModule.httpService.get('/api/usage')
   },
 
   /** Url of file with server statistics */
   contructDownloadStatisticsUrl(): string {
-    return '/console/reports'
+    return '/api/reports'
   },
 
   async downloadStatistics(
