@@ -7,12 +7,15 @@ SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-MerginMaps-Commercial
 <template>
   <RouterView />
   <Toaster position="top-right" :theme="colorMode" rich-colors close-button />
+  <!-- dialogs opened by dialog store of @mergin/lib -->
+  <DialogWindows />
 </template>
 
 <script setup lang="ts">
 import {
   createToastAdapter,
   DEFAULT_CONSOLE_PAGE_TITLE,
+  DialogWindows,
   Toaster,
   useConsoleStore,
   useSessionStore
