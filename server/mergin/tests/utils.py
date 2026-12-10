@@ -152,7 +152,7 @@ def login_as_admin(client):
 def login_to_console(client, username, password):
     """Sign in to console app with test client of console app"""
     resp = client.post(
-        "/console/login",
+        "/api/login",
         data=json.dumps({"login": username, "password": password}),
         headers=json_headers,
     )

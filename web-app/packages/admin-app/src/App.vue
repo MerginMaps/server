@@ -150,8 +150,8 @@ export default defineComponent({
     // console access is checked again on next navigation
     const resetUser = () => useAdminStore().setConsoleUser(null)
 
-    initRequestInterceptors(getIsMaintenance, ['/console/login'])
-    initResponseInterceptors(resetUser, '/console/csrf')
+    initRequestInterceptors(getIsMaintenance, ['/api/login'])
+    initResponseInterceptors(resetUser, '/api/csrf')
   },
   methods: {
     ...mapActions(useNotificationStore, { notificationError: 'error' }),

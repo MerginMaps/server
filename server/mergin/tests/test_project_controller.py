@@ -531,7 +531,7 @@ def test_delete_project(client, console_client):
     assert rp.creator_id == original_creator_id
 
     # do permanent delete in console by forcing removal
-    resp = console_client.delete(f"/console/projects/{project.id}")
+    resp = console_client.delete(f"/api/projects/{project.id}")
     assert resp.status_code == 204
     db.session.expire_all()
     assert not Project.query.filter_by(
@@ -542,7 +542,7 @@ def test_delete_project(client, console_client):
     rm_project = Project.query.get(project.id)
     assert rm_project.removed_at and not rm_project.storage_params
     # try to delete again
-    resp = console_client.delete(f"/console/projects/{rm_project.id}")
+    resp = console_client.delete(f"/api/projects/{rm_project.id}")
     assert resp.status_code == 404
 
 
@@ -2369,7 +2369,7 @@ def test_orphan_project(client, console_client):
     assert not project.get_role(user_id)
 
     # user is removed in console
-    resp = console_client.delete(f"/console/users/{user.username}")
+    resp = console_client.delete(f"/api/users/{user.username}")
     assert resp.status_code == 204
     db.session.expire_all()
     assert User.query.filter_by(id=user_id).count()
