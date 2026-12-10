@@ -38,7 +38,7 @@
   "dependencies": {
     "@tabler/icons-vue": "^3.56.0",
     "@tanstack/vue-table": "^8",
-    "@vueuse/core": "^14",
+    "@vueuse/core": "~14.4.0",
     "axios": "^0.34.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
