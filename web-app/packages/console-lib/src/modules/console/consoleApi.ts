@@ -119,7 +119,7 @@ export const ConsoleApi = {
 
   /** Url of file with server statistics */
   contructDownloadStatisticsUrl(): string {
-    return ConsoleModule.httpService.absUrl('/console/reports')
+    return '/console/reports'
   },
 
   async downloadStatistics(
