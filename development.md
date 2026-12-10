@@ -151,6 +151,17 @@ It starts a debugpy session on port 5678 you can attach to.
 docker compose -f docker-compose.yml -f docker-compose.debug.yml up
 ```
 
+### Building admin console backend image
+
+Admin console backend has its own lightweight image, built from the `server` folder:
+
+```shell
+cd server
+docker build -f console.Dockerfile -t merginmaps-console .
+```
+
+It runs gunicorn with `console:application` and listens on port 5000.
+
 ## Running tests
 
 To launch the unit tests run:
