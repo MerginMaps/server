@@ -938,7 +938,16 @@ def test_api_login(client, data, headers, expected):
 def test_api_login_excluded_user_agent(client, ua):
     """Logins from user agents on the LOGIN_HISTORY_EXCLUDED_USER_AGENTS list (matched
     case-insensitively as a substring) are not recorded in LoginHistory"""
-    with patch("mergin.auth.models.get_user_agent") as mock:
+    with patch.dict(
+        client.application.config,
+        {
+            "LOGIN_HISTORY_EXCLUDED_USER_AGENTS": [
+                "media-sync",
+                "work-packages",
+                "DB-sync",
+            ]
+        },
+    ), patch("mergin.auth.models.get_user_agent") as mock:
         mock.return_value = ua
         user_before = User.query.filter_by(username=DEFAULT_USER[0]).first()
         last_signed_in_before = user_before.last_signed_in
@@ -952,6 +961,23 @@ def test_api_login_excluded_user_agent(client, ua):
         login_history = LoginHistory.query.filter_by(user_id=user.id).first()
         assert login_history is None
         assert user.last_signed_in == last_signed_in_before
+
+
+def test_api_login_no_excluded_user_agents_by_default(client):
+    """By default no user agent is excluded, so sync tools are recorded too"""
+    assert client.application.config["LOGIN_HISTORY_EXCLUDED_USER_AGENTS"] == []
+    with patch("mergin.auth.models.get_user_agent") as mock:
+        mock.return_value = "DB-sync/0.1"
+        resp = client.post(
+            "/v1/auth/login",
+            data=json.dumps({"login": "mergin", "password": "ilovemergin"}),
+            headers=json_headers,
+        )
+        assert resp.status_code == 200
+        user = User.query.filter_by(username=DEFAULT_USER[0]).first()
+        login_history = LoginHistory.query.filter_by(user_id=user.id).first()
+        assert login_history
+        assert user.last_signed_in == login_history.timestamp
 
 
 def test_api_login_from_urllib(client):
