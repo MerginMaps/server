@@ -35,7 +35,7 @@ export function isAuthenticatedGuard(
 ) {
   if (to.meta.public || userStore.isLoggedIn) {
     if (isTheSameRoute(from, to)) {
-      return false
+      next(false)
     } else {
       next()
     }

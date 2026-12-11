@@ -1,0 +1,238 @@
+/*
+Copyright (C) Lutra Consulting Limited
+
+SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-MerginMaps-Commercial
+*/
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import 'vue-sonner/style.css';
+
+/*
+ * Imported by apps as `@mergin/console-lib/main.css`. Tailwind runs in the app,
+ * which scans its own sources automatically; console-lib components
+ * (including shadcn-vue components in src/components/ui) are registered here
+ * (path relative to this file).
+ */
+@source '../../';
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * Mergin Maps colors of @mergin/lib theme by their original names, e.g.
+ * `bg-sand`, `text-grape` (packages/lib/src/assets/sass/themes/mm-theme-light/_variables.scss).
+ * Lib "primary" / "green" is `grass`.
+ */
+@theme static {
+  --font-sans: 'Inter', sans-serif;
+
+  --color-grass: #73d19c;
+  --color-forest: #004c45;
+  --color-night: #12181f;
+  --color-light-green: #eff5f3;
+  --color-medium-green: #b7cdc4;
+  --color-dark-green: #6e9991;
+  --color-field: #9bd1a9;
+  --color-positive: #c0ebcf;
+  --color-red: #ff4032;
+  --color-negative: #f0c4bc;
+  --color-negative-light: #fff0ed;
+  --color-grape: #5a2740;
+  --color-rose: #ffbabc;
+  --color-sun: #f4cb46;
+  --color-sunset: #ffb673;
+  --color-warning: #f7ddaf;
+  --color-sand: #fff4e2;
+  --color-earth: #4d2a24;
+  --color-sky: #a6cbf4;
+  --color-informative: #bedaf0;
+  --color-deep-ocean: #1c324a;
+  --color-purple: #ccbdf5;
+  --color-dark-gray: #41464c;
+  --color-medium-gray: #a0a3a5;
+  --color-secondary-gray: #e2e2e2;
+}
+
+/*
+ * shadcn-vue stock "neutral" theme (https://shadcn-vue.com/docs/theming),
+ * without chart colors. Sidebar colors are used by the Sidebar component.
+ */
+:root {
+  --radius: 0.625rem;
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: oklch(0.205 0 0);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.97 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+  --muted: oklch(0.97 0 0);
+  --muted-foreground: oklch(0.556 0 0);
+  --accent: oklch(0.97 0 0);
+  --accent-foreground: oklch(0.205 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.922 0 0);
+  --ring: oklch(0.708 0 0);
+  --sidebar: oklch(0.985 0 0);
+  --sidebar-foreground: oklch(0.145 0 0);
+  --sidebar-primary: oklch(0.205 0 0);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.97 0 0);
+  --sidebar-accent-foreground: oklch(0.205 0 0);
+  --sidebar-border: oklch(0.922 0 0);
+  --sidebar-ring: oklch(0.708 0 0);
+}
+
+/*
+ * Mergin Maps: stock colors replaced by the closest @mergin/lib color,
+ * colors without a close lib color stay stock.
+ */
+:root {
+  --primary: var(--color-forest);
+  --primary-foreground: oklch(0.985 0 0);
+  --destructive: var(--color-red);
+
+  /* text (stock near black) */
+  --foreground: var(--color-night);
+  --card-foreground: var(--color-night);
+  --popover-foreground: var(--color-night);
+  --sidebar-foreground: var(--color-night);
+
+  /* light surfaces (stock light gray) */
+  --secondary: var(--color-light-green);
+  --secondary-foreground: var(--color-forest);
+  --muted: var(--color-light-green);
+  --accent: var(--color-light-green);
+  --accent-foreground: var(--color-forest);
+  --sidebar-accent: var(--color-light-green);
+  --sidebar-accent-foreground: var(--color-forest);
+  --sidebar-primary: var(--color-forest);
+
+  /* lines (stock gray) */
+  --border: var(--color-secondary-gray);
+  --input: var(--color-secondary-gray);
+  --sidebar-border: var(--color-secondary-gray);
+  --ring: var(--color-medium-gray);
+  --sidebar-ring: var(--color-medium-gray);
+
+  /*
+   * Toast severity colors (vue-sonner rich colors, mapped in Sonner.vue),
+   * same pairs as @mergin/lib messages (mm-theme-light/variables/_message.scss).
+   */
+  --toast-success-bg: var(--color-positive);
+  --toast-success-text: var(--color-forest);
+  --toast-info-bg: var(--color-informative);
+  --toast-info-text: var(--color-deep-ocean);
+  --toast-warning-bg: var(--color-warning);
+  --toast-warning-text: var(--color-earth);
+  --toast-error-bg: var(--color-negative);
+  --toast-error-text: var(--color-grape);
+}
+
+.dark {
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.205 0 0);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.205 0 0);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.922 0 0);
+  --primary-foreground: oklch(0.205 0 0);
+  --secondary: oklch(0.269 0 0);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.269 0 0);
+  --muted-foreground: oklch(0.708 0 0);
+  --accent: oklch(0.269 0 0);
+  --accent-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.556 0 0);
+  --sidebar: oklch(0.205 0 0);
+  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar-primary: oklch(0.488 0.243 264.376);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.269 0 0);
+  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.556 0 0);
+}
+
+/* Mergin Maps dark mode, after stock dark colors */
+.dark {
+  /* forest has too little contrast on dark background */
+  --primary: var(--color-grass);
+  --primary-foreground: var(--color-forest);
+  --destructive: var(--color-red);
+
+  /* surfaces (stock dark gray, close to night) */
+  --card: var(--color-night);
+  --popover: var(--color-night);
+  --sidebar: var(--color-night);
+  --muted-foreground: var(--color-medium-gray);
+  --sidebar-primary: var(--color-grass);
+  --sidebar-primary-foreground: var(--color-forest);
+
+  /* toast colors inverted (sonner forces light description text in dark theme) */
+  --toast-success-bg: var(--color-forest);
+  --toast-success-text: var(--color-positive);
+  --toast-info-bg: var(--color-deep-ocean);
+  --toast-info-text: var(--color-informative);
+  --toast-warning-bg: var(--color-earth);
+  --toast-warning-text: var(--color-warning);
+  --toast-error-bg: var(--color-grape);
+  --toast-error-text: var(--color-negative);
+}
+
+@theme inline {
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  /* Tailwind v4 dropped the pointer cursor on buttons */
+  button:not(:disabled),
+  [role='button']:not(:disabled) {
+    cursor: pointer;
+  }
+}

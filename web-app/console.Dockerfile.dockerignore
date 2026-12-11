@@ -1,0 +1,16 @@
+*
+!package.json
+!yarn.lock
+!postcss.config.js
+!babel.config.js
+!.browserslistrc
+!.eslintrc.cjs
+!nginx.console.proxy.conf
+!packages/lib
+!packages/admin-lib
+!packages/console-lib
+!packages/console-app
+
+packages/*/node_modules
+packages/*/dist
+packages/*/types
