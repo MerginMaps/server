@@ -27,7 +27,7 @@ from flask import (
 from flask_login import current_user, LoginManager
 from flask_wtf.csrf import generate_csrf, CSRFProtect
 from flask_migrate import Migrate
-from flask_mail import Mail
+from .mail import VerifyingMail
 from flask_wtf import FlaskForm
 from wtforms import StringField
 from pathlib import Path
@@ -52,7 +52,7 @@ wtforms_json.init()
 metadata = MetaData(naming_convention=convention)
 db = SQLAlchemy(metadata=metadata, engine_options={"json_serializer": json.dumps})
 ma = Marshmallow()
-mail = Mail()
+mail = VerifyingMail()
 csrf = CSRFProtect()
 login_manager = LoginManager()
 
