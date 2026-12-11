@@ -4,9 +4,11 @@
 
 import {
   AccountsView,
+  AccountDetailView,
   ConsoleRoutes,
   ConsoleLayout,
   getConsoleTitle,
+  ProjectDetailView,
   ProjectsView,
   SettingsView,
   useSessionStore
@@ -97,7 +99,17 @@ export const createRouter = (pinia: Pinia) => {
             name: 'console',
             redirect: { name: ConsoleRoutes.OVERVIEW }
           },
-          ...navigationRoutes
+          ...navigationRoutes,
+          {
+            path: 'accounts/:username',
+            name: ConsoleRoutes.ACCOUNT,
+            component: AccountDetailView
+          },
+          {
+            path: 'projects/:id',
+            name: ConsoleRoutes.PROJECT,
+            component: ProjectDetailView
+          }
         ]
       },
       {

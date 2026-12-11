@@ -6,7 +6,7 @@ SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-MerginMaps-Commercial
 
 <template>
   <div class="flex flex-col gap-3">
-    <div class="overflow-hidden rounded-md border">
+    <div class="overflow-hidden rounded-lg border bg-card">
       <Table :aria-busy="loading">
         <TableHeader>
           <TableRow
@@ -73,6 +73,7 @@ SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-MerginMaps-Commercial
     </div>
 
     <DataTablePagination
+      v-if="showPagination"
       :table="table"
       :row-count="rowCount"
       :page-size-options="pageSizeOptions"
@@ -129,12 +130,15 @@ const props = withDefaults(
     /** Row id, defaults to row index */
     getRowId?: (row: TData) => string
     rowClass?: (row: TData) => HTMLAttributes['class']
+    /** Hide pagination while all rows fit the smallest page size */
+    hideSinglePage?: boolean
   }>(),
   {
     loading: false,
     pageSizeOptions: () => [20, 50, 100],
     getRowId: undefined,
-    rowClass: undefined
+    rowClass: undefined,
+    hideSinglePage: false
   }
 )
 
@@ -142,6 +146,11 @@ const sorting = defineModel<SortingState>('sorting', { default: () => [] })
 const pagination = defineModel<PaginationState>('pagination', {
   default: () => ({ pageIndex: 0, pageSize: 20 })
 })
+
+const showPagination = computed(
+  () =>
+    !props.hideSinglePage || props.rowCount > Math.min(...props.pageSizeOptions)
+)
 
 const skeletonRows = computed(() => Math.min(pagination.value.pageSize, 5))
 

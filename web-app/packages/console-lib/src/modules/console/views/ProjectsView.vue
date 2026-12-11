@@ -5,25 +5,16 @@ SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-MerginMaps-Commercial
 -->
 
 <template>
-  <div class="flex flex-col gap-4">
-    <InputGroup class="max-w-md">
-      <InputGroupAddon>
-        <IconSearch />
-      </InputGroupAddon>
-      <InputGroupInput
-        v-model="search"
-        type="search"
-        :placeholder="
-          showNamespace
-            ? 'Search by workspace name or project name'
-            : 'Search projects'
-        "
-        aria-label="Search projects"
-        data-cy="projects-search"
-        @input="onSearch"
-      />
-    </InputGroup>
-
+  <TableLayout
+    v-model:search="search"
+    :search-placeholder="
+      showNamespace
+        ? 'Search by workspace name or project name'
+        : 'Search projects'
+    "
+    search-data-cy="projects-search"
+    @search="onSearch"
+  >
     <DataTable
       v-model:sorting="sorting"
       v-model:pagination="pagination"
@@ -33,7 +24,9 @@ SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-MerginMaps-Commercial
       :loading="projects.loading"
       :page-size-options="options.perPageOptions"
       :get-row-id="(row) => row.id"
-      :row-class="(row) => (row.removed_at ? 'text-muted-foreground' : '')"
+      :row-class="
+        (row) => ['relative', row.removed_at ? 'text-muted-foreground' : '']
+      "
       data-cy="projects-table"
     >
       <template #pagination-start>
@@ -53,26 +46,27 @@ SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-MerginMaps-Commercial
         </span>
       </template>
     </DataTable>
+  </TableLayout>
 
-    <ConfirmDialog
-      v-model:open="restoreDialogOpen"
-      title="Restore project"
-      confirm-text="Restore"
-      :action="restore"
-    >
-      Are you sure to restore project
-      <span class="font-medium text-foreground">
-        {{ restoreItem?.workspace }}/{{ restoreItem?.name }}</span
-      >?
-    </ConfirmDialog>
-  </div>
+  <ConfirmDialog
+    v-model:open="restoreDialogOpen"
+    title="Restore project"
+    confirm-text="Restore"
+    :action="restore"
+  >
+    Are you sure to restore project
+    <span class="font-medium text-foreground">
+      {{ restoreItem?.workspace }}/{{ restoreItem?.name }}</span
+    >?
+  </ConfirmDialog>
 </template>
 
 <script setup lang="ts">
 import { dateUtils, numberUtils } from '@mergin/lib'
-import { IconRefresh, IconSearch } from '@tabler/icons-vue'
+import { IconRefresh } from '@tabler/icons-vue'
 import { storeToRefs } from 'pinia'
 import { computed, h, ref } from 'vue'
+import { RouterLink } from 'vue-router'
 
 import ConfirmDialog from '@/common/components/ConfirmDialog.vue'
 import {
@@ -81,13 +75,10 @@ import {
   useServerDataTable
 } from '@/common/components/data-table'
 import { Button } from '@/components/ui/button'
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput
-} from '@/components/ui/input-group'
+import { ConsoleRoutes } from '@/modules/console/routes'
 import { useConsoleStore } from '@/modules/console/store'
 import { ConsoleProjectListItem } from '@/modules/console/types'
+import { TableLayout } from '@/modules/layout/components'
 import { useSessionStore } from '@/modules/session/store'
 
 /** All server projects, including those scheduled for removal (shared by console apps) */
@@ -152,7 +143,21 @@ const columns = computed<ColumnDef<ConsoleProjectListItem>[]>(() => [
   {
     accessorKey: 'name',
     header: 'Name',
-    meta: { class: 'font-medium' }
+    cell: ({ row }) =>
+      h(
+        RouterLink,
+        {
+          to: {
+            name: ConsoleRoutes.PROJECT,
+            params: { id: row.original.id }
+          },
+          // stretched over the row (`relative`), the whole row opens the detail
+          // as a real link (new tab, middle click, keyboard focus)
+          class: 'font-medium hover:underline outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset',
+          'data-cy': 'project-link'
+        },
+        () => row.original.name
+      )
   },
   {
     accessorKey: 'updated',
@@ -188,6 +193,8 @@ const columns = computed<ColumnDef<ConsoleProjectListItem>[]>(() => [
                   {
                     variant: 'outline',
                     size: 'sm',
+                    // above the row link
+                    class: 'relative z-10',
                     'data-cy': 'project-restore',
                     onClick: () => confirmRestore(row.original)
                   },

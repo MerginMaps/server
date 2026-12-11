@@ -17,3 +17,11 @@ export type {
   PaginationState,
   SortingState
 } from '@tanstack/vue-table'
+
+/** Option of `DataTableFacetedFilter` */
+export interface FacetedFilterOption {
+  label: string
+  value: string
+  /** Secondary text on the right of option */
+  hint?: string
+}

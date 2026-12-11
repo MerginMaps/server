@@ -5,25 +5,15 @@ SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-MerginMaps-Commercial
 -->
 
 <template>
-  <div class="flex flex-col gap-4">
-    <div class="flex flex-wrap items-center gap-2">
-      <InputGroup class="max-w-md">
-        <InputGroupAddon>
-          <IconSearch />
-        </InputGroupAddon>
-        <InputGroupInput
-          v-model="search"
-          type="search"
-          placeholder="Search accounts"
-          aria-label="Search accounts"
-          data-cy="search-members-field"
-          @input="onSearch"
-        />
-      </InputGroup>
-      <div v-if="$slots.actions" class="ml-auto flex items-center gap-2">
-        <slot name="actions" />
-      </div>
-    </div>
+  <TableLayout
+    v-model:search="search"
+    search-placeholder="Search accounts"
+    search-data-cy="search-members-field"
+    @search="onSearch"
+  >
+    <template v-if="$slots.actions" #actions>
+      <slot name="actions" />
+    </template>
 
     <DataTable
       v-model:sorting="sorting"
@@ -34,6 +24,7 @@ SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-MerginMaps-Commercial
       :loading="loading"
       :page-size-options="options.perPageOptions"
       :get-row-id="(row) => String(row.id)"
+      :row-class="() => 'relative'"
       data-cy="accounts-table"
     >
       <template #pagination-start>
@@ -53,14 +44,15 @@ SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-MerginMaps-Commercial
         </span>
       </template>
     </DataTable>
-  </div>
+  </TableLayout>
 </template>
 
 <script setup lang="ts">
 import { PaginatedUsersParams, UserResponse } from '@mergin/lib'
-import { IconRefresh, IconSearch } from '@tabler/icons-vue'
+import { IconRefresh } from '@tabler/icons-vue'
 import { storeToRefs } from 'pinia'
 import { h } from 'vue'
+import { RouterLink } from 'vue-router'
 
 import {
   ColumnDef,
@@ -69,12 +61,9 @@ import {
 } from '@/common/components/data-table'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput
-} from '@/components/ui/input-group'
+import { ConsoleRoutes } from '@/modules/console/routes'
 import { useConsoleStore } from '@/modules/console/store'
+import { TableLayout } from '@/modules/layout/components'
 
 /**
  * All server user accounts with search, sorting and pagination (shared by console apps,
@@ -122,7 +111,22 @@ const columns: ColumnDef<UserResponse>[] = [
   {
     accessorKey: 'username',
     header: 'Username',
-    meta: { class: 'font-medium' }
+    cell: ({ row }) =>
+      h(
+        RouterLink,
+        {
+          to: {
+            name: ConsoleRoutes.ACCOUNT,
+            params: { username: row.original.username }
+          },
+          // stretched over the row (`relative`), the whole row opens the detail
+          // as a real link (new tab, middle click, keyboard focus)
+          class:
+            'font-medium hover:underline outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset',
+          'data-cy': 'account-link'
+        },
+        () => row.original.username
+      )
   },
   {
     accessorKey: 'email',

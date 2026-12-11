@@ -36,6 +36,7 @@
     "lint": "eslint . --ext .js,.vue,.ts"
   },
   "dependencies": {
+    "@internationalized/date": "^3.12.4",
     "@tabler/icons-vue": "^3.56.0",
     "@tanstack/vue-table": "^8",
     "@vueuse/core": "~14.4.0",

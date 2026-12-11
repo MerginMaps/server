@@ -9,7 +9,7 @@ SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-MerginMaps-Commercial
     :class="
       ground
         ? 'flex flex-col gap-4'
-        : 'bg-card text-card-foreground flex flex-col overflow-hidden rounded-xl border shadow-sm'
+        : 'bg-card text-card-foreground flex flex-col overflow-hidden rounded-lg border'
     "
   >
     <header

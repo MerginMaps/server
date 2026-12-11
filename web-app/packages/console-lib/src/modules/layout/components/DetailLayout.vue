@@ -5,7 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-MerginMaps-Commercial
 -->
 
 <template>
-  <div class="flex flex-col gap-6">
+  <article class="flex flex-col gap-6">
     <!-- styled as ghost button, slot gives the link (e.g. RouterLink with icon and label) -->
     <Button
       v-if="$slots.back"
@@ -45,7 +45,7 @@ SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-MerginMaps-Commercial
 
       <slot />
     </template>
-  </div>
+  </article>
 </template>
 
 <script setup lang="ts">
