@@ -7,14 +7,22 @@ from flask_login import current_user
 from magic import from_buffer
 import requests
 
+from .auth.app import auth_required
 from .utils import save_diagnostic_log_file
 from .app import parse_version_string
 
+# seconds to wait for the update service to connect / respond
+LATEST_VERSION_TIMEOUT = (3, 5)
 
+
+@auth_required(permissions=["admin"])
 def get_latest_version():
     """Parse information about available server updates from 3rd party service"""
     try:
-        req = requests.get(current_app.config["STATISTICS_URL"] + "/latest-versions")
+        req = requests.get(
+            current_app.config["STATISTICS_URL"] + "/latest-versions",
+            timeout=LATEST_VERSION_TIMEOUT,
+        )
     except requests.exceptions.RequestException:
         abort(400, "Updates information not available")
 
