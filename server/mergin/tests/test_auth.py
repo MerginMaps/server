@@ -95,6 +95,27 @@ def test_login(client, data, headers, expected):
         assert user.last_signed_in == users_last_signed_in[user.id]
 
 
+@pytest.mark.parametrize("secure", [True, False])
+def test_login_session_cookie_flags(client, secure):
+    """Web session cookie is HttpOnly, SameSite=Lax, and Secure when configured"""
+    with patch.dict(client.application.config, {"SESSION_COOKIE_SECURE": secure}):
+        resp = client.post(
+            url_for("/.mergin_auth_controller_login"),
+            data=json.dumps({"login": "mergin", "password": "ilovemergin"}),
+            headers=json_headers,
+        )
+    assert resp.status_code == 200
+    cookie = next(
+        c
+        for c in resp.headers.getlist("Set-Cookie")
+        if c.startswith(client.application.config["SESSION_COOKIE_NAME"] + "=")
+    )
+    attrs = {a.strip().lower() for a in cookie.split(";")[1:]}
+    assert "httponly" in attrs
+    assert "samesite=lax" in attrs
+    assert ("secure" in attrs) is secure
+
+
 def test_logout(client):
     login_as_admin(client)
     resp = client.get("/app/auth/logout")
