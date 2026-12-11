@@ -555,7 +555,6 @@ def register_user():  # pylint: disable=W0613,W0612
             "email/user_created.html",
             confirm_url=confirm_url,
             user=user,
-            password=form.password.data,
         )
         email_data = {
             "subject": "Invitation to Mergin Maps",
@@ -748,7 +747,6 @@ def create_user():
             "confirm-email",
             "email/user_created.html",
             "Invitation to Mergin Maps",
-            password=form.password.data,
         )
 
     return jsonify(UserInfoSchema().dump(user)), 201

@@ -25,6 +25,6 @@ class Configuration(object):
     # comma-separated substrings (case-insensitive) of user agents excluded from login history logging
     LOGIN_HISTORY_EXCLUDED_USER_AGENTS = config(
         "LOGIN_HISTORY_EXCLUDED_USER_AGENTS",
-        default="media-sync,work-packages,DB-sync",
+        default="",
         cast=Csv(),
     )
