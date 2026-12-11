@@ -9,8 +9,10 @@ SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-MerginMaps-Commercial
     v-model:search="search"
     search-placeholder="Search accounts"
     search-data-cy="search-members-field"
+    :count="loading && !users.items.length ? undefined : users.count"
     @search="onSearch"
   >
+    <template #title>Accounts</template>
     <template v-if="$slots.actions" #actions>
       <slot name="actions" />
     </template>

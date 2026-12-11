@@ -13,8 +13,12 @@ SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-MerginMaps-Commercial
         : 'Search projects'
     "
     search-data-cy="projects-search"
+    :count="
+      projects.loading && !projects.items.length ? undefined : projects.count
+    "
     @search="onSearch"
   >
+    <template #title>Projects</template>
     <DataTable
       v-model:sorting="sorting"
       v-model:pagination="pagination"
