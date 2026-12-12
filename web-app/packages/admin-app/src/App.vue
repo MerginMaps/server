@@ -43,7 +43,7 @@ SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-MerginMaps-Commercial
 </template>
 
 <script lang="ts">
-import { CheckForUpdates } from '@mergin/admin-lib'
+import { CheckForUpdates, useAdminStore } from '@mergin/admin-lib'
 import {
   InstanceMaintenanceMessage,
   DialogWindows,
@@ -55,7 +55,6 @@ import {
   useNotificationStore,
   useUserStore,
   useLayoutStore,
-  useProjectStore,
   useRouterTitle
 } from '@mergin/lib'
 import { mapActions, mapState } from 'pinia'
@@ -112,12 +111,6 @@ export default defineComponent({
       if (!this.error) return
       this.notificationError({ text: this.error })
       this.setServerError(null) // reset error so it is displayed just once
-    },
-    async loggedUser(value, oldValue) {
-      if (value && value?.id !== oldValue?.id) {
-        // here is reloaded current workspace if user has changed
-        await this.checkCurrentWorkspace()
-      }
     }
   },
   setup() {
@@ -143,40 +136,25 @@ export default defineComponent({
     const toast = useToast()
     const notificationStore = useNotificationStore()
     const layoutStore = useLayoutStore()
-    const projectStore = useProjectStore()
 
     notificationStore.init(toast)
     layoutStore.init()
-    projectStore.filterPermissions(['editor'], ['edit'])
     watchEffect(() => {
       document.title = title.value
     })
   },
-  async created() {
-    await this.fetchConfig()
-    if (this.loggedUser) {
-      // here is loaded current workspace on startup (and reloaded in watcher when user has changed)
-      await this.checkCurrentWorkspace()
-    }
+  created() {
+    // instance and user data are loaded from console API in main.ts (adminStore.initConsole)
+    const getIsMaintenance = () => this.pingData?.maintenance
 
-    const pingDataResponse = await this.fetchPing()
-    const getIsMaintenance = () => {
-      return pingDataResponse?.data?.maintenance
-    }
+    // console access is checked again on next navigation
+    const resetUser = () => useAdminStore().setConsoleUser(null)
 
-    const resetUser = () => {
-      if (this.loggedUser) {
-        this.updateLoggedUser({ loggedUser: null })
-      }
-    }
-
-    initRequestInterceptors(getIsMaintenance, ['/app/admin/login'])
-    initResponseInterceptors(resetUser)
+    initRequestInterceptors(getIsMaintenance, ['/api/login'])
+    initResponseInterceptors(resetUser, '/api/csrf')
   },
   methods: {
-    ...mapActions(useInstanceStore, ['fetchPing', 'initApp', 'fetchConfig']),
     ...mapActions(useNotificationStore, { notificationError: 'error' }),
-    ...mapActions(useUserStore, ['checkCurrentWorkspace', 'updateLoggedUser']),
     ...mapActions(useAppStore, ['setServerError'])
   }
 })

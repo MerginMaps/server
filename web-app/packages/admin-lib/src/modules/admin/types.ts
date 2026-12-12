@@ -19,8 +19,25 @@ export interface UsersParams extends PaginatedRequestParams {
 export type UsersResponse = PaginatedResponse<UserResponse>
 
 export interface UpdateUserData {
-  is_admin?: boolean
   active?: boolean
+}
+
+/** Settings from console API, only those used by admin apps (editions add their own keys) */
+export interface ConsoleConfigResponse {
+  /** console users can change console permissions of other users */
+  enable_superadmin_assignment: boolean
+  /** URL of main app (dashboard) */
+  mergin_base_url?: string
+  docs_url: string
+  collect_statistics: boolean
+  server_configured: boolean
+  /** running server version, compared with latest version for update notice */
+  major: number | null
+  minor: number | null
+  fix: number | null
+  /** server is in read-only maintenance mode */
+  maintenance: boolean
+  [key: string]: string | number | boolean | undefined | null
 }
 
 export interface CreateUserData {
@@ -59,6 +76,7 @@ export interface AdminProjectListItem extends Project {
   version: string
   removed_at: string
   removed_by: string
+  public: boolean
 }
 
 export type PaginatedAdminProjectsResponse =
@@ -82,14 +100,6 @@ export interface ServerUsage {
 export interface DownloadReportParams {
   date_from: string
   date_to: string
-}
-
-export interface AdminRouteParams {
-  namespace?: string
-  projectName?: string
-  version_id?: string
-  path?: string
-  username?: string
 }
 
 /* eslint-enable camelcase */

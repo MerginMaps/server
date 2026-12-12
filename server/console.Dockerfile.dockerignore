@@ -1,0 +1,11 @@
+# ignore everything except what is needed to run admin console
+*
+!mergin
+!config.py
+!gunicorn-logging.conf
+!console.py
+!Pipfile
+!Pipfile.lock
+
+mergin/tests
+**/__pycache__

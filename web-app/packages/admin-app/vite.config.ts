@@ -10,6 +10,8 @@ import Components from 'unplugin-vue-components/vite'
 import { defineConfig, splitVendorChunkPlugin } from 'vite'
 
 const serverPort = process.env.FLASK_RUN_PORT ?? 5000
+// standalone console backend (gunicorn/flask with console:application)
+const consolePort = process.env.CONSOLE_RUN_PORT ?? 5010
 
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => ({
@@ -82,6 +84,9 @@ export default defineConfig(({ mode }) => ({
       },
       '/config': {
         target: `http://127.0.0.1:${serverPort}`
+      },
+      '/api': {
+        target: `http://127.0.0.1:${consolePort}`
       }
     },
     watch: {

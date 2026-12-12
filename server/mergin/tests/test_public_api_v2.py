@@ -113,13 +113,16 @@ def test_delete_project_now(client):
     assert response.status_code == 404
 
 
-def test_delete_after_schedule(client):
+def test_delete_after_schedule(client, console_client):
     project = Project.query.filter_by(
         workspace_id=test_workspace_id, name=test_project
     ).first()
     response = client.post(f"v2/projects/{project.id}/scheduleDelete")
     assert response.status_code == 204
+    # project scheduled for removal can be deleted permanently only in console
     response = client.delete(f"v2/projects/{project.id}")
+    assert response.status_code == 403
+    response = console_client.delete(f"/api/projects/{project.id}")
     assert response.status_code == 204
 
 

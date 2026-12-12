@@ -73,7 +73,10 @@ export function initRequestInterceptors(
   )
 }
 
-export function initResponseInterceptors(authErrorCallback: () => void) {
+export function initResponseInterceptors(
+  authErrorCallback: () => void,
+  csrfRefreshUrl = '/app/auth/refresh/csrf'
+) {
   HTTP.interceptors.response.use(
     (response) => response,
     (error) => {
@@ -83,7 +86,7 @@ export function initResponseInterceptors(authErrorCallback: () => void) {
           error.response.status === 400 &&
           error.response.data?.detail === 'The CSRF token has expired.'
         ) {
-          return HTTP.get('/app/auth/refresh/csrf').then((resp) => {
+          return HTTP.get(csrfRefreshUrl).then((resp) => {
             HTTP.defaults.headers.common['X-CSRF-Token'] = resp.data.csrf
             const config = error.config
             return restartRequest(config)

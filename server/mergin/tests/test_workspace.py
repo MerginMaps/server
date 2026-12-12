@@ -103,12 +103,12 @@ def test_workspace(client, monkeypatch):
     resp = client.get("/v1/workspaces")
     assert len(resp.json) == 1
     assert resp.json[0]["name"] == Configuration.GLOBAL_WORKSPACE
-    # default logged in user is a super user
-    assert resp.json[0]["role"] == "owner"
+    # default logged in user is a console writer, which makes them admin of global workspace
+    assert resp.json[0]["role"] == "admin"
 
     resp = client.get("/v1/workspace/1")
     assert resp.json["name"] == Configuration.GLOBAL_WORKSPACE
-    assert resp.json["role"] == "owner"
+    assert resp.json["role"] == "admin"
 
     assert client.get("/v1/workspace/2").status_code == 404
 

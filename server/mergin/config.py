@@ -24,6 +24,9 @@ class Configuration(object):
     PERMANENT_SESSION_LIFETIME = config(
         "PERMANENT_SESSION_LIFETIME", default=3600 * 24 * 31, cast=int
     )
+    # domain of session cookie, set to parent domain (e.g. .example.com) to share session
+    # with console served on subdomain, by default cookie is valid for current host only
+    SESSION_COOKIE_DOMAIN = config("SESSION_COOKIE_DOMAIN", default=None)
 
     # Mergin DB related
     SQLALCHEMY_TRACK_MODIFICATIONS = config(

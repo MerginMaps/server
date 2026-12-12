@@ -42,6 +42,27 @@ services:
     command: [ "gunicorn --config config.py application:application" ]
     networks:
       - merginmaps
+  console:
+    # admin console backend, the same image as server with different entry point
+    image: lutraconsulting/merginmaps-backend:2026.11.1
+    container_name: merginmaps-console
+    restart: always
+    user: 901:999
+    volumes:
+      # console permanently removes projects, it needs the same data dir as server
+      - ./projects:/data
+    env_file:
+      - .prod.env
+      - ../common/telemetry/.otel.env
+    environment:
+      # just to distinguish telemetry source (if enabled), does not affect functionality
+      - OTEL_SERVICE_NAME=console
+    depends_on:
+      - db
+      - redis
+    command: [ "gunicorn -w 2 --config config.py console:application" ]
+    networks:
+      - merginmaps
   celery-beat:
     image: lutraconsulting/merginmaps-backend:2026.11.1
     container_name: merginmaps-celery-beat

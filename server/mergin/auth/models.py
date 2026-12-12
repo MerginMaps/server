@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 import datetime
+import enum
 import secrets
 from typing import List, Optional
 import bcrypt
@@ -41,6 +42,7 @@ class User(db.Model):
     email = db.Column(db.String(120))
     passwd = db.Column(db.String(80), info={"label": "Password"})  # salted + hashed
     active = db.Column(db.Boolean, default=True)
+    # deprecated, replaced by ConsolePermission, to be dropped in next release
     is_admin = db.Column(db.Boolean)
     verified_email = db.Column(db.Boolean, default=False)
     inactive_since = db.Column(db.DateTime(), nullable=True, index=True)
@@ -67,11 +69,10 @@ class User(db.Model):
         db.Index("ix_user_email", func.lower(email), unique=True),
     )
 
-    def __init__(self, username, email, passwd=None, is_admin=False):
+    def __init__(self, username, email, passwd=None):
         self.username = username
         self.email = email
         self.assign_password(passwd)
-        self.is_admin = is_admin
 
     def __repr__(self):
         return "<User %r>" % self.username
@@ -335,7 +336,7 @@ class User(db.Model):
     def create(
         cls, username: str, email: str, password: str, notifications: bool = True
     ) -> User:
-        user = cls(username.strip(), email.strip(), password, False)
+        user = cls(username.strip(), email.strip(), password)
         user.receive_notifications = notifications
         db.session.add(user)
         db.session.commit()
@@ -354,6 +355,87 @@ class User(db.Model):
         """Flag if we allow user to edit their email and name"""
         # False when user is created by SSO login
         return self.passwd is not None and self.active
+
+    @property
+    def has_console_access(self) -> bool:
+        """Flag if user can sign in to the admin console (read or write)"""
+        return self.active and self.console_permission is not None
+
+    @property
+    def can_write_console(self) -> bool:
+        """Flag if user can make changes in the admin console"""
+        return (
+            self.has_console_access
+            and self.console_permission.permission == ConsolePermissionLevel.WRITE
+        )
+
+    @property
+    def console_permission_level(self) -> Optional[str]:
+        """Console permission level (read / write) or None if user has no console access"""
+        return (
+            self.console_permission.permission.value
+            if self.console_permission
+            else None
+        )
+
+
+class ConsolePermissionLevel(enum.Enum):
+    READ = "read"
+    WRITE = "write"
+
+
+class ConsolePermission(db.Model):
+    """Access of user to the admin console"""
+
+    __tablename__ = "console_permissions"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(
+        db.Integer,
+        db.ForeignKey("user.id", ondelete="CASCADE"),
+        nullable=False,
+        unique=True,
+        index=True,
+    )
+    permission = db.Column(
+        db.Enum(
+            ConsolePermissionLevel,
+            name="console_permission_level",
+            values_callable=lambda enum: [e.value for e in enum],
+        ),
+        nullable=False,
+    )
+    created_at = db.Column(
+        db.DateTime, nullable=False, default=datetime.datetime.utcnow
+    )
+
+    user = db.relationship(
+        "User",
+        backref=db.backref(
+            "console_permission",
+            uselist=False,
+            lazy="joined",
+            cascade="all, delete-orphan",
+            passive_deletes=True,
+        ),
+    )
+
+    def __init__(self, user_id: int, permission: ConsolePermissionLevel):
+        self.user_id = user_id
+        self.permission = permission
+
+    @staticmethod
+    def write_users_count() -> int:
+        """Number of active users with write access to console"""
+        return (
+            db.session.query(ConsolePermission.id)
+            .join(User, User.id == ConsolePermission.user_id)
+            .filter(
+                ConsolePermission.permission == ConsolePermissionLevel.WRITE,
+                User.active.is_(True),
+            )
+            .count()
+        )
 
 
 class LoginHistory(db.Model):
@@ -417,7 +499,9 @@ class LoginHistory(db.Model):
         if successful:
             # cache user last login
             User.query.filter_by(id=user_id).update({"last_signed_in": lh.timestamp})
-        db.session.commit()
+        # sign in is allowed in maintenance mode and its history is recorded too
+        with audit_session_flags(db.session, allow_in_maintenance=True):
+            db.session.commit()
 
     @staticmethod
     def count_recent_failures(user_id: int, since: datetime.datetime) -> int:

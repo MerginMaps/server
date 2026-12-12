@@ -416,7 +416,6 @@ def test_add_project(client, app, data, expected):
     user = User(
         username="TEMPLATES",
         passwd="templates",
-        is_admin=False,
         email="templates@mergin.com",
     )
     user.active = True
@@ -497,7 +496,7 @@ def test_versioning(client):
     assert pv.device_id == json_headers["X-Device-Id"]
 
 
-def test_delete_project(client):
+def test_delete_project(client, console_client):
     project = Project.query.filter_by(
         workspace_id=test_workspace_id, name=test_project
     ).first()
@@ -516,11 +515,6 @@ def test_delete_project(client):
     resp = client.post("/v1/project/push/finish/{}".format(upload.transaction_id))
     assert resp.status_code == 200
 
-    # try force delete for active project
-    assert (
-        client.delete(f"/app/project/removed-project/{project.id}").status_code == 400
-    )
-
     # remove project
     admin = User.query.filter_by(username="mergin").first()
     original_creator_id = project.creator_id
@@ -536,9 +530,10 @@ def test_delete_project(client):
     )  # files not deleted yet, since there is possibility of restore
     assert rp.creator_id == original_creator_id
 
-    # do permanent delete as admin by forcing removal
-    resp = client.delete(f"/app/project/removed-project/{project.id}")
+    # do permanent delete in console by forcing removal
+    resp = console_client.delete(f"/api/projects/{project.id}")
     assert resp.status_code == 204
+    db.session.expire_all()
     assert not Project.query.filter_by(
         workspace_id=test_workspace_id, name=test_project
     ).count()
@@ -547,7 +542,7 @@ def test_delete_project(client):
     rm_project = Project.query.get(project.id)
     assert rm_project.removed_at and not rm_project.storage_params
     # try to delete again
-    resp = client.delete(f"/app/project/removed-project/{rm_project.id}")
+    resp = console_client.delete(f"/api/projects/{rm_project.id}")
     assert resp.status_code == 404
 
 
@@ -667,9 +662,7 @@ def test_update_project(client):
     project.public = False
     db.session.add(project)
     # add some tester
-    test_user = User(
-        username="tester", passwd="tester", is_admin=False, email="tester@mergin.com"
-    )
+    test_user = User(username="tester", passwd="tester", email="tester@mergin.com")
     test_user.active = True
     db.session.add(test_user)
     db.session.commit()
@@ -1455,9 +1448,7 @@ def test_push_finish(client):
     assert resp3.status_code == 404
 
     # create new user with permission to do uploads
-    user = User(
-        username="tester", passwd="test", is_admin=False, email="tester@mergin.com"
-    )
+    user = User(username="tester", passwd="test", email="tester@mergin.com")
     user.active = True
     db.session.add(user)
     project = Project.query.filter_by(
@@ -2367,7 +2358,7 @@ def test_project_conflict_files(diff_project, file):
     assert project_info["has_conflict"]
 
 
-def test_orphan_project(client):
+def test_orphan_project(client, console_client):
     """Test project whose creator was removed"""
     user = add_user("tests", "tests")
     user_id = user.id
@@ -2377,12 +2368,10 @@ def test_orphan_project(client):
     # creator is not direct member by default
     assert not project.get_role(user_id)
 
-    # user is removed by superuser
-    login_as_admin(client)
-    resp = client.delete(
-        url_for("/.mergin_auth_controller_delete_user", username=user.username)
-    )
+    # user is removed in console
+    resp = console_client.delete(f"/api/users/{user.username}")
     assert resp.status_code == 204
+    db.session.expire_all()
     assert User.query.filter_by(id=user_id).count()
     assert user.username.startswith("deleted_") and not user.active
     # project still exists (it belongs to workspace)

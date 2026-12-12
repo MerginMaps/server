@@ -3,15 +3,19 @@
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-MerginMaps-Commercial
 
 import {
+  ConfigResponse,
+  ConsolePermission,
   errorUtils,
   htmlUtils,
   LoginPayload,
   PaginatedUsersParams,
   SortingOptions,
+  initCsrfToken,
   useFormStore,
   useInstanceStore,
   useNotificationStore,
-  UserResponse
+  UserResponse,
+  useUserStore
 } from '@mergin/lib'
 import axios from 'axios'
 import FileSaver from 'file-saver'
@@ -22,6 +26,8 @@ import { AdminRoutes } from './routes'
 
 import { AdminApi } from '@/modules/admin/adminApi'
 import {
+  AdminProjectListItem,
+  ConsoleConfigResponse,
   LatestServerVersionResponse,
   PaginatedAdminProjectsParams,
   PaginatedAdminProjectsResponse,
@@ -46,6 +52,11 @@ export interface AdminState {
   isServerConfigHidden: boolean
   latestServerVersion?: LatestServerVersionResponse
   usage: ServerUsageResponse
+  consoleConfig?: ConsoleConfigResponse
+  /** signed-in console user, source of console permission */
+  consoleUser?: UserResponse | null
+  /** project detail */
+  project?: AdminProjectListItem | null
 }
 
 const cookies = new Cookies()
@@ -67,9 +78,15 @@ export const useAdminStore = defineStore('adminModule', {
     checkForUpdates: undefined,
     isServerConfigHidden: false,
     latestServerVersion: undefined,
-    usage: undefined
+    usage: undefined,
+    consoleConfig: undefined,
+    consoleUser: undefined,
+    project: undefined
   }),
   getters: {
+    /** Signed-in user can make changes in console */
+    canWriteConsole: (state): boolean =>
+      state.consoleUser?.console_permission === 'write',
     displayUpdateAvailable: (state) => {
       if (!state.checkForUpdates) {
         return false
@@ -191,13 +208,118 @@ export const useAdminStore = defineStore('adminModule', {
       }
     },
 
-    async adminLogin(payload: LoginPayload) {
+    /**
+     * Initialize admin app with console API only: CSRF token, settings (incl. maintenance state) and signed-in user.
+     * Shared instance and user stores are filled from console data, so shared components work as in main app.
+     */
+    async initConsole() {
       const instanceStore = useInstanceStore()
+      const notificationStore = useNotificationStore()
+      try {
+        const [csrf, config] = await Promise.all([
+          AdminApi.fetchCsrf(),
+          AdminApi.fetchConsoleConfig()
+        ])
+        initCsrfToken(csrf)
+        instanceStore.setPingData({ maintenance: config.data.maintenance })
+        // console config has the instance settings shared components use (version, docs url, ...)
+        instanceStore.setConfigData(config.data as unknown as ConfigResponse)
+        this.consoleConfig = config.data
+      } catch {
+        notificationStore.error({ text: 'Failed to init application.' })
+      }
+      await this.fetchConsoleUser()
+    },
+
+    /** Set signed-in console user, or null, also as signed-in user of shared stores */
+    setConsoleUser(user: UserResponse | null) {
+      const instanceStore = useInstanceStore()
+      const userStore = useUserStore()
+      this.consoleUser = user
+      instanceStore.setInitData({ authenticated: !!user, app_read: !!user })
+      userStore.updateLoggedUser({
+        loggedUser: user
+          ? {
+              id: user.id,
+              username: user.username,
+              email: user.email,
+              verified_email: user.verified_email,
+              first_name: user.profile?.first_name,
+              last_name: user.profile?.last_name,
+              name: user.profile?.name,
+              receive_notifications: user.profile?.receive_notifications,
+              registration_date: user.registration_date
+            }
+          : null
+      })
+    },
+
+    /** Load signed-in console user, it is set to null if user cannot access console */
+    async fetchConsoleUser() {
+      try {
+        const response = await AdminApi.fetchConsoleUser()
+        this.setConsoleUser(response.data)
+      } catch {
+        this.setConsoleUser(null)
+      }
+      return this.consoleUser
+    },
+
+    /** Sign out from console (and main app, as they share session) */
+    async logout() {
+      await AdminApi.logout()
+      this.setConsoleUser(null)
+    },
+
+    async fetchConsoleConfig() {
+      const notificationStore = useNotificationStore()
+      try {
+        const response = await AdminApi.fetchConsoleConfig()
+        this.consoleConfig = response.data
+      } catch (e) {
+        notificationStore.error({ text: errorUtils.getErrorMessage(e) })
+      }
+    },
+
+    /** Grant, change (permission) or revoke (null) console permission of user */
+    async updateConsolePermission(payload: {
+      username: string
+      permission: ConsolePermission | null
+    }) {
+      const notificationStore = useNotificationStore()
+
+      htmlUtils.waitCursor(true)
+      try {
+        if (payload.permission) {
+          const response = await AdminApi.setConsolePermission(
+            payload.username,
+            payload.permission
+          )
+          this.user = response.data
+        } else {
+          await AdminApi.removeConsolePermission(payload.username)
+          if (this.user?.username === payload.username) {
+            this.user = { ...this.user, console_permission: null }
+          }
+        }
+      } catch (err) {
+        await notificationStore.error({
+          text: errorUtils.getErrorMessage(
+            err,
+            'Unable to change admin panel access'
+          )
+        })
+      } finally {
+        htmlUtils.waitCursor(false)
+      }
+    },
+
+    async adminLogin(payload: LoginPayload) {
       const formStore = useFormStore()
 
       try {
-        await AdminApi.login(payload.data)
-        await instanceStore.initApp()
+        const response = await AdminApi.login(payload.data)
+        this.setConsoleUser(response.data)
       } catch (error) {
         await formStore.handleError({
           componentId: payload.componentId,
@@ -298,6 +420,20 @@ export const useAdminStore = defineStore('adminModule', {
         }
       } finally {
         this.projects.loading = false
+      }
+    },
+
+    async fetchProject(payload: { projectId: string }) {
+      const notificationStore = useNotificationStore()
+
+      this.project = null
+      try {
+        const response = await AdminApi.getProject(payload.projectId)
+        this.project = response.data
+      } catch (e) {
+        notificationStore.error({
+          text: errorUtils.getErrorMessage(e, 'Failed to fetch project')
+        })
       }
     },
 

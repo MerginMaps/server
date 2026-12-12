@@ -12,6 +12,14 @@ services:
       - ../common/telemetry/.otel.env
     environment:
       - OTEL_ENABLED=${OTEL_ENABLED:-0}
+  console:
+    image: server
+    env_file:
+      - .prod.env
+      - .dev.env
+      - ../common/telemetry/.otel.env
+    environment:
+      - OTEL_ENABLED=${OTEL_ENABLED:-0}
   celery-beat:
     image: celery-beat
     build:

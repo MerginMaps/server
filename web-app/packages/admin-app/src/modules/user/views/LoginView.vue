@@ -5,7 +5,7 @@ SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-MerginMaps-Commercial
 -->
 
 <template>
-  <login-view-template @userLogin="handleUserLogin" />
+  <login-view-template :password-reset="false" @userLogin="handleUserLogin" />
 </template>
 
 <script lang="ts">

@@ -106,7 +106,6 @@ test_create_user_data = [
         (
             " cli_user ",
             "Il0veMergin",
-            "--is-admin",
             "--email",
             "  CLI_USER@example.com ",
         ),
@@ -124,7 +123,7 @@ def test_create_user(runner, args, output, code):
     assert output in result.output
     if code == 0:
         user = User.query.filter_by(username="cli_user").first()
-        assert user.is_admin
+        assert not user.console_permission
         assert user.email == "cli_user@example.com"
 
 
@@ -508,7 +507,7 @@ def test_init_db(runner):
 def test_init_server(
     send_statistics_mock, send_email_mock, check_server_mock, tables, runner
 ):
-    """Test initializing DB with admin and checks"""
+    """Test initializing DB with console user and checks"""
     if not tables:
         db.drop_all(bind_key=None)
     send_statistics_mock.return_value = None
@@ -520,9 +519,14 @@ def test_init_server(
     assert send_email_mock.called
     assert check_server_mock.called
     if not tables:
-        assert "Admin user created. Please save generated password." in result.output
+        assert (
+            "Console user with write permission created. Please save generated password."
+            in result.output
+        )
         assert email in result.output
         assert not User.query.filter_by(username=DEFAULT_USER[0]).count()
+        user = User.query.filter_by(email=email).first()
+        assert user.can_write_console
     else:
         assert email not in result.output
         assert User.query.filter_by(username=DEFAULT_USER[0]).count()

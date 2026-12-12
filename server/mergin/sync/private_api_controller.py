@@ -7,8 +7,6 @@ from urllib.parse import quote
 from connexion import NoContent
 from flask import render_template, request, current_app, jsonify, abort
 from flask_login import current_user
-from sqlalchemy.orm import defer
-from sqlalchemy import text
 
 from ..app import db
 from ..audit import emit
@@ -27,7 +25,6 @@ from .models import (
 from .schemas import (
     ProjectListSchema,
     ProjectAccessRequestSchema,
-    AdminProjectSchema,
     ProjectAccessDetailSchema,
 )
 from .permissions import (
@@ -35,7 +32,7 @@ from .permissions import (
     ProjectPermissions,
     check_workspace_permissions,
 )
-from ..utils import parse_order_params, split_order_param, get_order_param
+from ..utils import parse_order_params
 from .tasks import create_project_version_zip
 from .utils import prepare_download_response
 
@@ -230,75 +227,6 @@ def list_namespace_project_access_requests(
     data = ProjectAccessRequestSchema(many=True).dump(result)
     data = {"items": data, "count": total}
     return data, 200
-
-
-@auth_required(permissions=["admin"])
-def list_projects(page, per_page, order_params=None, like=None):  # noqa: E501
-    projects = current_app.ws_handler.projects_query(like)
-    # do not fetch from db what is not needed
-    projects = projects.options(
-        defer(Project.storage_params),
-        defer(Project.tags),
-    )
-    if order_params:
-        order_by_params = []
-        for param in order_params.split(","):
-            order_param = split_order_param(param)
-            if not order_param:
-                continue
-            if order_param.name == "workspace":
-                order_by_params.append(
-                    text(f"workspace_name {order_param.direction.value}")
-                )
-            else:
-                order_by_params.append(get_order_param(Project, order_param))
-        projects = projects.order_by(*order_by_params)
-
-    paginate = projects.paginate(page=page, per_page=per_page)
-    result = paginate.items
-    total = paginate.total
-    data = AdminProjectSchema(many=True).dump(result)
-    data = {"items": data, "count": total}
-    return data, 200
-
-
-@auth_required(permissions=["admin"])
-def restore_project(id):  # noqa: E501
-    """Restore project marked for removal"""
-    project = (
-        Project.query.filter_by(id=id)
-        .filter(Project.storage_params.isnot(None))
-        .first_or_404()
-    )
-    if not project.removed_at:
-        return "", 201
-    if not project.workspace.is_active:
-        abort(400, "Failed to restore: Project workspace is not active")
-    project.removed_at = None
-    project.removed_by = None
-    db.session.commit()
-    emit(
-        SyncEventType.PROJECT_RESTORED,
-        **actor_context(),
-        target_project_id=project.id,
-        target_workspace_id=project.workspace_id,
-        workspace_name=project.workspace.name,
-        project_name=project.name,
-    )
-    return "", 201
-
-
-@auth_required(permissions=["admin"])
-def force_project_delete(id):  # noqa: E501
-    project = (
-        Project.query.filter_by(id=id)
-        .filter(Project.storage_params.isnot(None))
-        .first_or_404()
-    )
-    if not project.removed_at:
-        abort(400, "Failed to remove: Project is still active")
-    project.delete()
-    return "", 204
 
 
 @auth_required

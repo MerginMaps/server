@@ -2,11 +2,9 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-MerginMaps-Commercial
 
-import os
 from connexion import NoContent
-from sqlalchemy import func, desc, asc
-from sqlalchemy.sql.operators import is_
-from flask import request, current_app, jsonify, abort, render_template, session, g
+from sqlalchemy import func
+from flask import request, current_app, jsonify, abort, session, g
 from flask_login import login_user, logout_user, current_user
 from flask_wtf.csrf import generate_csrf
 
@@ -16,7 +14,6 @@ from .app import (
     send_confirmation_email,
     send_password_reset_email,
     confirm_token,
-    generate_confirmation_token,
     confirm_unlock_token,
     user_created,
     user_account_closed,
@@ -25,13 +22,12 @@ from .app import (
     CANNOT_EDIT_PROFILE_MSG,
 )
 from .models import User, LoginHistory
-from .schemas import UserSchema, UserSearchSchema, UserProfileSchema, UserInfoSchema
+from .schemas import UserSearchSchema, UserProfileSchema, UserInfoSchema
 from .forms import (
     LoginForm,
     UserPasswordForm,
     ResetPasswordForm,
     UserRegistrationForm,
-    UserForm,
     UserProfileDataForm,
     UserChangePasswordForm,
     ApiLoginForm,
@@ -41,9 +37,7 @@ from ..audit import emit
 from ..audit.listeners import actor_context, request_context
 from .events import AuthEventType
 from ..sync.limits import workspace_member_limits
-from ..sync.models import Project
 from ..sync.permissions import can_add_users
-from ..sync.utils import files_size
 
 
 EMAIL_CONFIRMATION_EXPIRATION = 12 * 3600
@@ -246,8 +240,7 @@ def login():  # pylint: disable=W0613,W0612
         user = authenticate(form.login.data, form.password.data)
         if user and user.active:
             login_user(user)
-            if not os.path.isfile(current_app.config["MAINTENANCE_FILE"]):
-                LoginHistory.add_record(user.id, request)
+            LoginHistory.add_record(user.id, request)
             emit(
                 AuthEventType.USER_LOGIN_SUCCEEDED,
                 actor_id=user.id,
@@ -269,49 +262,6 @@ def login():  # pylint: disable=W0613,W0612
             )
             abort(401, "Invalid username or password")
     return jsonify(form.errors), 401
-
-
-def admin_login():  # pylint: disable=W0613,W0612
-    """Login into admin interface"""
-    form = LoginForm()
-    if not form.validate():
-        return jsonify(form.errors), 400
-
-    user = authenticate(form.login.data, form.password.data)
-    if user:
-        if user.active and user.is_admin:
-            login_user(user)
-            emit(
-                AuthEventType.USER_LOGIN_SUCCEEDED,
-                actor_id=user.id,
-                actor_email=user.email,
-                **request_context(),
-                target_user_id=user.id,
-                login_method="password",
-            )
-            LoginHistory.add_record(user.id, request)
-            return "", 200
-        else:
-            emit(
-                AuthEventType.USER_LOGIN_FAILED,
-                **request_context(),
-                target_user_id=user.id,
-                login=form.login.data,
-                reason="insufficient_permissions",
-                login_method="password",
-            )
-            abort(403, "You do not have permissions")
-    else:
-        audit_user = User.get_by_login(form.login.data)
-        emit(
-            AuthEventType.USER_LOGIN_FAILED,
-            **request_context(),
-            target_user_id=audit_user.id if audit_user else None,
-            login=form.login.data,
-            reason="invalid_credentials",
-            login_method="password",
-        )
-        abort(401, "Invalid username or password")
 
 
 @auth_required
@@ -535,162 +485,11 @@ def refresh_csrf_token():
     return jsonify({"csrf": generate_csrf()})
 
 
-# admin endpoints
-@auth_required(permissions=["admin"])
-def register_user():  # pylint: disable=W0613,W0612
-    """Create new user and send information email"""
-    from ..celery import send_email_async
-
-    form = UserRegistrationForm()
-    form.username.data = User.generate_username(form.email.data)
-    if form.is_submitted() and form.validate():
-        db.session.info["audit_user_creation_source"] = "admin"
-        user = User.create(form.username.data, form.email.data, form.password.data)
-        user_created.send(user, source="admin")
-        token = generate_confirmation_token(
-            current_app, user.email, current_app.config["SECURITY_EMAIL_SALT"]
-        )
-        confirm_url = f"confirm-email/{token}"
-        html = render_template(
-            "email/user_created.html",
-            confirm_url=confirm_url,
-            user=user,
-            password=form.password.data,
-        )
-        email_data = {
-            "subject": "Invitation to Mergin Maps",
-            "html": html,
-            "recipients": [user.email],
-            "sender": current_app.config["MAIL_DEFAULT_SENDER"],
-        }
-        send_email_async.delay(**email_data)
-        return jsonify(UserSchema().dump(user)), 201
-
-    return jsonify(form.errors), 400
-
-
-@auth_required(permissions=["admin"])
-def get_user(username):
-    user = User.query.filter(User.username == username).first_or_404()
-    if not user.last_signed_in:
-        last_signed_in = LoginHistory.get_users_last_signed_in([user.id])
-        user.last_signed_in = last_signed_in.get(user.id)
-    data = UserSchema().dump(user)
-    return data, 200
-
-
-@auth_required(permissions=["admin"])
-def update_user(username):  # pylint: disable=W0613,W0612
-    form = UserForm.from_json(request.json)
-    if not form.validate_on_submit():
-        return jsonify(form.errors), 400
-    if request.json.get("is_admin") is not None and not current_app.config.get(
-        "ENABLE_SUPERADMIN_ASSIGNMENT"
-    ):
-        abort(400, "Unable to assign super admin role")
-
-    user = User.query.filter_by(username=username).first_or_404("User not found")
-    old_active = user.active
-    form.update_obj(user)
-    user.inactive_since = None
-    db.session.add(user)
-    db.session.commit()
-
-    if old_active and not user.active:
-        emit(
-            AuthEventType.USER_DEACTIVATED,
-            **actor_context(),
-            target_user_id=user.id,
-            target_email=user.email,
-        )
-    elif not old_active and user.active:
-        emit(
-            AuthEventType.USER_RESTORED,
-            **actor_context(),
-            target_user_id=user.id,
-            target_email=user.email,
-        )
-
-    return jsonify(UserSchema().dump(user))
-
-
-@auth_required(permissions=["admin"])
-def delete_user(username):  # pylint: disable=W0613,W0612
-    user = User.query.filter_by(username=username).first_or_404("User not found")
-    user.inactivate()
-    emit(
-        AuthEventType.USER_MARKED_FOR_DELETION,
-        **actor_context(),
-        target_user_id=user.id,
-        target_email=user.email,
-        scheduled_for_deletion_at=(
-            user.removal_at.isoformat() if user.removal_at else None
-        ),
-    )
-    user_account_closed.send(user)
-    emit(
-        AuthEventType.USER_DELETED,
-        **actor_context(),
-        target_user_id=user.id,
-        target_email=user.email,
-    )
-    user.anonymize()
-    return "", 204
-
-
-@auth_required(permissions=["admin"])
-def get_paginated_users(
-    page, per_page, order_by=None, descending=False, like=None
-):  # noqa: E501
-    """List mergin users
-
-    Returns paginated list of users, optionally filtered by username. # noqa: E501
-
-    :param page: page number
-    :type page: int
-    :param per_page: Number of results per page
-    :type per_page: int
-    :param order_by: Order by field
-    :type order_by: str
-    :param descending: Order of sorting
-    :type descending: bool
-    :param like: Filter users with usernames or emails with ilike pattern
-    :type like: str
-
-    :rtype: Dict[str: List[User], str: Integer]
-    """
-    users = User.query.filter(
-        is_(User.username.ilike("deleted_%"), False) | is_(User.active, True)
-    )
-
-    if like:
-        users = users.filter(
-            User.username.ilike(f"%{like}%")
-            | User.email.ilike(f"%{like}%")
-            | User.first_name.ilike(f"%{like}%")
-            | User.last_name.ilike(f"%{like}%")
-        )
-
-    if descending and order_by:
-        users = users.order_by(desc(User.__table__.c[order_by]))
-    elif not descending and order_by:
-        users = users.order_by(asc(User.__table__.c[order_by]))
-    else:
-        users = users.order_by(asc(User.id))
-
-    paginate = users.paginate(page=page, per_page=per_page)
-    result = paginate.items
-    total = paginate.total
-
-    result_users = UserSchema(many=True).dump(result)
-
-    data = {"items": result_users, "count": total}
-    return data, 200
-
-
 @auth_required
 def get_user_info():
     user_info = UserInfoSchema().dump(current_user)
+    # console users can read all workspaces and projects in main app
+    user_info["app_read"] = current_user.has_console_access
     workspaces = current_app.ws_handler.list_user_workspaces(current_user.username)
     user_info["workspaces"] = [
         {"id": ws.id, "name": ws.name, "role": ws.get_user_role(current_user).value}
@@ -752,18 +551,3 @@ def create_user():
         )
 
     return jsonify(UserInfoSchema().dump(user)), 201
-
-
-@auth_required(permissions=["admin"])
-def get_server_usage():
-    data = {
-        "active_monthly_contributors": current_app.ws_handler.monthly_contributors_count(),
-        "projects": Project.query.filter(Project.removed_at.is_(None)).count(),
-        "storage": files_size(),
-        "users": User.query.filter(
-            is_(User.username.ilike("deleted_%"), False),
-        ).count(),
-        "workspaces": current_app.ws_handler.workspace_count(),
-        "editors": current_app.ws_handler.server_editors_count(),
-    }
-    return data, 200

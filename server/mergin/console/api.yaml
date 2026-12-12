@@ -1,0 +1,702 @@
+openapi: 3.0.0
+info:
+  title: Mergin Maps console API
+  description: API of admin console, served by standalone console app. Requests need console session, except login, csrf, config and latest-version.
+  version: "0.1"
+servers:
+  - url: /api
+tags:
+  - name: session
+    description: Console sign in and settings
+  - name: user
+    description: Server users
+  - name: project
+    description: Server projects
+  - name: server
+    description: Server usage
+paths:
+  /login:
+    post:
+      tags:
+        - session
+      summary: Sign in to console
+      description: Sign in with username or email and password, user must have console permission
+      operationId: mergin.console.controller.login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - login
+                - password
+              properties:
+                login:
+                  type: string
+                  example: john.doe
+                password:
+                  type: string
+                  format: password
+                  example: topsecret
+      responses:
+        "200":
+          description: Signed-in console user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "400":
+          $ref: "#/components/responses/BadStatusResp"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /logout:
+    post:
+      tags:
+        - session
+      summary: Sign out from console
+      operationId: mergin.console.controller.logout
+      responses:
+        "204":
+          $ref: "#/components/responses/NoContent"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+  /profile:
+    get:
+      tags:
+        - session
+      summary: Signed-in console user
+      operationId: mergin.console.controller.get_profile
+      responses:
+        "200":
+          description: Signed-in console user with their console permission
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /csrf:
+    get:
+      tags:
+        - session
+      summary: Get CSRF token
+      description: CSRF token to be sent in X-CSRF-Token header with requests changing data
+      operationId: mergin.console.controller.get_csrf
+      responses:
+        "200":
+          description: CSRF token
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  csrf:
+                    type: string
+  /config:
+    get:
+      tags:
+        - session
+      summary: Console settings
+      operationId: mergin.console.controller.get_config
+      responses:
+        "200":
+          description: Settings needed by console frontend
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                properties:
+                  major:
+                    type: integer
+                    nullable: true
+                    description: Major part of running server version
+                    example: 2026
+                  minor:
+                    type: integer
+                    nullable: true
+                    example: 12
+                  fix:
+                    type: integer
+                    nullable: true
+                    example: 0
+                  server_configured:
+                    type: boolean
+                    description: Server has required settings configured
+                  enable_superadmin_assignment:
+                    type: boolean
+                    description: Console users can change console permissions of other users
+                  maintenance:
+                    type: boolean
+                    description: Server is in read-only maintenance mode
+  /latest-version:
+    get:
+      tags:
+        - server
+      summary: Latest available server version
+      description: Latest released version of server edition, to notify about updates
+      operationId: mergin.controller.get_latest_version
+      responses:
+        "200":
+          description: Latest version info
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                properties:
+                  version:
+                    type: string
+                    example: 2026.12.0
+                  major:
+                    type: integer
+                  minor:
+                    type: integer
+                  fix:
+                    type: integer
+                    nullable: true
+                  info_url:
+                    type: string
+        "400":
+          $ref: "#/components/responses/BadStatusResp"
+  /users:
+    get:
+      tags:
+        - user
+      summary: List users
+      description: Paginated list of users with optional filter and sorting
+      operationId: mergin.console.controller.list_users
+      parameters:
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: per_page
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 10
+        - name: order_by
+          in: query
+          description: Column to order by
+          required: false
+          schema:
+            type: string
+            example: username
+        - name: descending
+          in: query
+          required: false
+          schema:
+            type: boolean
+            default: false
+        - name: like
+          in: query
+          description: Filter users by username, email or name with ilike pattern
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of users
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  count:
+                    type: integer
+                    example: 10
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/User"
+        "400":
+          $ref: "#/components/responses/BadStatusResp"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      tags:
+        - user
+      summary: Create user
+      description: Create new user and send them an invitation email
+      operationId: mergin.console.controller.create_user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - email
+                - password
+                - confirm
+              properties:
+                email:
+                  type: string
+                  format: email
+                  example: john.doe@example.com
+                password:
+                  type: string
+                  example: test1234#
+                confirm:
+                  type: string
+                  example: test1234#
+      responses:
+        "201":
+          description: Created user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "400":
+          $ref: "#/components/responses/BadStatusResp"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /users/{username}:
+    parameters:
+      - $ref: "#/components/parameters/Username"
+    get:
+      tags:
+        - user
+      summary: Get user
+      operationId: mergin.console.controller.get_user
+      responses:
+        "200":
+          description: User detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFoundResp"
+    patch:
+      tags:
+        - user
+      summary: Update user
+      description: Activate or deactivate user
+      operationId: mergin.console.controller.update_user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                active:
+                  type: boolean
+                  example: true
+      responses:
+        "200":
+          description: Updated user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "400":
+          $ref: "#/components/responses/BadStatusResp"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFoundResp"
+    delete:
+      tags:
+        - user
+      summary: Delete user
+      description: User account is inactivated and personal data are anonymized. Users with console permission cannot be deleted.
+      operationId: mergin.console.controller.delete_user
+      responses:
+        "204":
+          $ref: "#/components/responses/NoContent"
+        "400":
+          $ref: "#/components/responses/BadStatusResp"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFoundResp"
+  /users/{username}/console-permission:
+    parameters:
+      - $ref: "#/components/parameters/Username"
+    put:
+      tags:
+        - user
+      summary: Set console permission of user
+      description: Grant or change console permission. Available only if ENABLE_SUPERADMIN_ASSIGNMENT is on.
+      operationId: mergin.console.controller.set_console_permission
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - permission
+              properties:
+                permission:
+                  $ref: "#/components/schemas/ConsolePermission"
+      responses:
+        "200":
+          description: Updated user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "400":
+          $ref: "#/components/responses/BadStatusResp"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFoundResp"
+    delete:
+      tags:
+        - user
+      summary: Remove console permission of user
+      description: Revoke console access. Available only if ENABLE_SUPERADMIN_ASSIGNMENT is on.
+      operationId: mergin.console.controller.remove_console_permission
+      responses:
+        "204":
+          $ref: "#/components/responses/NoContent"
+        "400":
+          $ref: "#/components/responses/BadStatusResp"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFoundResp"
+  /usage:
+    get:
+      tags:
+        - server
+      summary: Server usage
+      description: Server storage, projects, users, workspaces and editors counts
+      operationId: mergin.console.controller.get_server_usage
+      responses:
+        "200":
+          description: Server usage
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServerUsage"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /reports:
+    get:
+      tags:
+        - server
+      summary: Download server statistics
+      operationId: mergin.console.controller.download_report
+      parameters:
+        - name: date_from
+          in: query
+          description: Start date for statistics (YYYY-MM-DD)
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: date_to
+          in: query
+          description: End date for statistics (YYYY-MM-DD)
+          required: true
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: CSV file with statistics
+          content:
+            text/csv:
+              schema:
+                type: string
+        "400":
+          $ref: "#/components/responses/BadStatusResp"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /projects:
+    get:
+      tags:
+        - project
+      summary: List projects
+      description: Paginated list of all projects including those marked for removal, with optional filter and sorting
+      operationId: mergin.console.controller.list_projects
+      parameters:
+        - name: page
+          in: query
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+            example: 1
+        - name: per_page
+          in: query
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            example: 50
+        - name: order_params
+          in: query
+          description: Sorting fields
+          required: false
+          schema:
+            type: string
+            example: name ASC, updated DESC
+        - name: like
+          in: query
+          description: Filter projects by name or workspace name with ilike pattern
+          required: false
+          schema:
+            type: string
+            example: survey
+      responses:
+        "200":
+          description: List of projects
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  count:
+                    type: integer
+                    example: 20
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Project"
+        "400":
+          $ref: "#/components/responses/BadStatusResp"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /projects/{id}:
+    parameters:
+      - $ref: "#/components/parameters/ProjectId"
+    get:
+      tags:
+        - project
+      summary: Get project
+      description: Project detail, including projects marked for removal. Project data (files, history) are available in dashboard.
+      operationId: mergin.console.controller.get_project
+      responses:
+        "200":
+          description: Project detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Project"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFoundResp"
+    delete:
+      tags:
+        - project
+      summary: Delete project permanently
+      description: Delete project permanently including its files, whether it is active or marked for removal
+      operationId: mergin.console.controller.delete_project
+      responses:
+        "204":
+          $ref: "#/components/responses/NoContent"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFoundResp"
+  /projects/{id}/restore:
+    parameters:
+      - $ref: "#/components/parameters/ProjectId"
+    post:
+      tags:
+        - project
+      summary: Restore project
+      description: Restore project marked for removal, access permissions of project have been cleared
+      operationId: mergin.console.controller.restore_project
+      responses:
+        "201":
+          description: Project restored
+        "400":
+          $ref: "#/components/responses/BadStatusResp"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFoundResp"
+components:
+  responses:
+    UnauthorizedError:
+      description: Authentication information is missing or invalid.
+    Forbidden:
+      description: Access is denied.
+    NotFoundResp:
+      description: Not found.
+    BadStatusResp:
+      description: Invalid request.
+    NoContent:
+      description: Success. No content returned.
+  parameters:
+    Username:
+      name: username
+      in: path
+      required: true
+      schema:
+        type: string
+        example: john.doe
+    ProjectId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  schemas:
+    ConsolePermission:
+      type: string
+      enum:
+        - read
+        - write
+    User:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        username:
+          type: string
+          example: john.doe
+        email:
+          type: string
+          nullable: true
+          format: email
+          example: john.doe@example.com
+        verified_email:
+          type: boolean
+          example: true
+        active:
+          type: boolean
+          example: true
+        console_permission:
+          type: string
+          nullable: true
+          enum:
+            - read
+            - write
+            - null
+          description: Console permission of user, null if user has no console access
+        scheduled_removal:
+          nullable: true
+          type: string
+          format: date-time
+          example: 2023-07-30T08:47:58Z
+        registration_date:
+          nullable: true
+          type: string
+          format: date-time
+          example: 2023-07-30T08:47:58Z
+        last_signed_in:
+          nullable: true
+          type: string
+          format: date-time
+          example: 2025-12-18T08:47:58Z
+        profile:
+          type: object
+          additionalProperties: true
+    Project:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+          example: survey
+        workspace:
+          type: string
+          example: john.doe
+        workspace_id:
+          type: integer
+          example: 1
+        disk_usage:
+          type: integer
+          example: 1024
+        version:
+          type: string
+          example: v2
+        created:
+          type: string
+          format: date-time
+          example: 2018-11-30T08:47:58Z
+        updated:
+          type: string
+          nullable: true
+          format: date-time
+          example: 2018-12-30T08:47:58Z
+        removed_at:
+          nullable: true
+          type: string
+          format: date-time
+          example: 2019-11-30T08:47:58Z
+        removed_by:
+          nullable: true
+          type: string
+          example: john.doe
+        public:
+          type: boolean
+          example: false
+    ServerUsage:
+      type: object
+      properties:
+        active_monthly_contributors:
+          type: integer
+          description: Number of users who changed a project in current month
+          example: 2
+        projects:
+          type: integer
+          example: 12
+        storage:
+          type: number
+          description: Size of project files in bytes
+          example: 1024
+        users:
+          type: integer
+          example: 6
+        workspaces:
+          type: integer
+          example: 3
+        editors:
+          type: integer
+          example: 3

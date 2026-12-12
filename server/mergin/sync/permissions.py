@@ -15,15 +15,18 @@ from ..auth.models import User
 from .models import Project, Upload, ProjectRole, ProjectUser
 
 
-def _is_superuser(f):
-    """Decorator to bypass project permissions checks if passed user is a superuser"""
+def _console_read_access(f):
+    """Decorator to grant read access to any existing project if passed user has console access"""
 
     @wraps(f)
-    def wrapper(*args, **kwargs):
-        for arg in args:
-            if isinstance(arg, User) and arg.is_authenticated and arg.is_admin:
-                return True
-        return f(*args, **kwargs)
+    def wrapper(cls, project, user):
+        if (
+            user.is_authenticated
+            and user.has_console_access
+            and ProjectPermissions.Base.check(project, user)
+        ):
+            return True
+        return f(cls, project, user)
 
     return wrapper
 
@@ -46,7 +49,7 @@ class ProjectPermissions:
 
     class Read(Base):
         @classmethod
-        @_is_superuser
+        @_console_read_access
         def check(cls, project, user):
             # public active projects can be access by anyone
             if project.public and not project.removed_at:
@@ -60,12 +63,12 @@ class ProjectPermissions:
 
         @classmethod
         def query(cls, user, as_admin=True, public=True):
-            if user.is_authenticated and user.is_admin and as_admin:
-                return Project.query
-
             query = Project.query.filter(Project.storage_params.isnot(None)).filter(
                 Project.removed_at.is_(None)
             )
+            if user.is_authenticated and user.has_console_access and as_admin:
+                return query
+
             if user.is_authenticated and user.active:
                 all_workspaces = current_app.ws_handler.list_user_workspaces(
                     user.username, active=True
@@ -102,7 +105,6 @@ class ProjectPermissions:
 
     class Edit(Base):
         @classmethod
-        @_is_superuser
         def check(self, project, user):
             project_role = project.get_role(user.id) if user.is_authenticated else None
             return super().check(project, user) and (
@@ -114,7 +116,6 @@ class ProjectPermissions:
 
     class Upload(Base):
         @classmethod
-        @_is_superuser
         def check(cls, project, user):
             project_role = project.get_role(user.id) if user.is_authenticated else None
             return super().check(project, user) and (
@@ -126,7 +127,6 @@ class ProjectPermissions:
 
     class Update(Base):
         @classmethod
-        @_is_superuser
         def check(cls, project, user):
             project_role = project.get_role(user.id) if user.is_authenticated else None
             return super().check(project, user) and (
@@ -138,7 +138,6 @@ class ProjectPermissions:
 
     class Delete(Base):
         @classmethod
-        @_is_superuser
         def check(cls, project, user):
             project_role = project.get_role(user.id) if user.is_authenticated else None
             return super().check(project, user) and (
@@ -150,7 +149,6 @@ class ProjectPermissions:
 
     class All(Base):
         @classmethod
-        @_is_superuser
         def check(cls, project, user):
             project_role = project.get_role(user.id) if user.is_authenticated else None
             return super().check(project, user) and (
@@ -180,16 +178,18 @@ class ProjectPermissions:
 
 def is_active_workspace(workspace):
     """
-    Checks if the given workspace is active or if the current user is an admin.
+    Checks if the given workspace is active or if the current user has console (read) access.
 
     Args:
         workspace (Workspace): The workspace to check.
 
     Returns:
-        bool: True if the workspace is active or the current user is an admin, False otherwise.
+        bool: True if the workspace is active or the current user has console access, False otherwise.
     """
-    is_admin = not current_user.is_anonymous and current_user.is_admin
-    return workspace.is_active or is_admin
+    has_console_access = (
+        not current_user.is_anonymous and current_user.has_console_access
+    )
+    return workspace.is_active or has_console_access
 
 
 def can_add_users(f):

@@ -9,19 +9,11 @@ import {
   ProjectsView,
   ProjectView,
   AdminRoutes,
-  ProjectFilesView,
-  ProjectSettingsView,
-  ProjectVersionView,
-  ProjectVersionsView,
   OverviewView,
-  getAdminTitle
+  getAdminTitle,
+  consoleRouteGuard
 } from '@mergin/admin-lib'
-import {
-  NotFoundView,
-  routeUtils,
-  FileVersionDetailView,
-  useUserStore
-} from '@mergin/lib'
+import { NotFoundView } from '@mergin/lib'
 import { Pinia } from 'pinia'
 import {
   createRouter as createRouterInstance,
@@ -41,7 +33,7 @@ export const createRouter = (pinia: Pinia) => {
         component: NotFoundView
       },
       {
-        path: '/login/:reset?',
+        path: '/login',
         name: 'login',
         component: LoginView,
         props: true,
@@ -83,59 +75,14 @@ export const createRouter = (pinia: Pinia) => {
         props: true
       },
       {
-        path: '/projects/:namespace/:projectName/history/:version_id',
-        name: AdminRoutes.ProjectVersion,
-        components: {
-          default: ProjectVersionView,
-          sidebar: Sidebar,
-          header: AppHeader
-        },
-        props: true
-      },
-      {
-        path: '/projects/:namespace/:projectName/history/:version_id/:path',
-        name: AdminRoutes.FileVersionDetail,
-        components: {
-          default: FileVersionDetailView,
-          sidebar: Sidebar,
-          header: AppHeader
-        },
-        props: true
-      },
-      {
-        path: '/projects/:namespace/:projectName?',
+        path: '/projects/:id',
+        name: AdminRoutes.PROJECT,
         components: {
           default: ProjectView,
           sidebar: Sidebar,
           header: AppHeader
         },
-        props: true,
-        children: [
-          {
-            path: '',
-            name: AdminRoutes.PROJECT,
-            component: ProjectFilesView,
-            props: true
-          },
-          {
-            path: 'tree/:location(.*)?',
-            name: AdminRoutes.ProjectTree,
-            component: ProjectFilesView,
-            props: true
-          },
-          {
-            path: 'settings',
-            name: AdminRoutes.ProjectSettings,
-            component: ProjectSettingsView,
-            props: true
-          },
-          {
-            path: 'history',
-            name: AdminRoutes.ProjectHistory,
-            component: ProjectVersionsView,
-            props: true
-          }
-        ]
+        props: true
       },
       {
         path: '/settings',
@@ -160,11 +107,8 @@ export const createRouter = (pinia: Pinia) => {
     ]
   })
 
-  /** Handles redirect to /login when user is not authenticated. */
-  router.beforeEach((to, from, next) => {
-    const userStore = useUserStore(pinia)
-    routeUtils.isSuperUser(to, from, next, userStore)
-  })
+  /** Handles redirect to /login when user has no console access. */
+  router.beforeEach(consoleRouteGuard(pinia))
 
   router.beforeEach((to, from, next) => {
     // Set the page title based on the route's meta title
