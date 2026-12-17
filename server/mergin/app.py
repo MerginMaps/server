@@ -118,10 +118,18 @@ class UpdateForm(FlaskForm):
 
 
 class GeventTimeoutMiddleware:
-    """Middleware to implement gevent.Timeout() for all requests"""
+    """Middleware to implement gevent.Timeout() for all requests.
 
-    def __init__(self, app):
-        self.app = app
+    Timeout raised in endpoint is turned to 504 already in dispatch_request(), while request context is still active,
+    so that after_request hooks and OTel instrumentation (status code in span and metrics, trace id) handle it as any
+    other response. Flask error handlers cannot be used as gevent.Timeout is not a subclass of Exception.
+    Timeouts raised elsewhere (e.g. in before_request hooks or teardown) are handled in __call__().
+    """
+
+    def __init__(self, flask_app: Flask):
+        self.app = flask_app.wsgi_app
+        self._dispatch_request = flask_app.dispatch_request
+        flask_app.dispatch_request = self.dispatch_request
 
     def __call__(self, environ, start_response):
         request = Request(environ)
@@ -129,9 +137,20 @@ class GeventTimeoutMiddleware:
             with gevent.Timeout(Configuration.GEVENT_REQUEST_TIMEOUT):
                 return self.app(environ, start_response)
         except gevent.Timeout:
-            logging.error(f"Gevent worker: Request {request.path} timed out")
-            resp = Response("Gateway Timeout", mimetype="text/plain", status=504)
+            resp = self.timeout_response(request.path)
             return resp(environ, start_response)
+
+    def dispatch_request(self, *args, **kwargs):
+        """Replacement for Flask.dispatch_request() with handling of timeout"""
+        try:
+            return self._dispatch_request(*args, **kwargs)
+        except gevent.Timeout:
+            return self.timeout_response(request.path)
+
+    @staticmethod
+    def timeout_response(path: str) -> Response:
+        logging.error(f"Gevent worker: Request {path} timed out")
+        return Response("Gateway Timeout", mimetype="text/plain", status=504)
 
 
 def create_simple_app() -> Flask:
@@ -145,7 +164,7 @@ def create_simple_app() -> Flask:
     flask_app.connexion_app = app
     # in case of gevent worker type use middleware to implement custom request timeout
     if Configuration.GEVENT_WORKER:
-        flask_app.wsgi_app = GeventTimeoutMiddleware(flask_app.wsgi_app)
+        flask_app.wsgi_app = GeventTimeoutMiddleware(flask_app)
 
     return flask_app
 
