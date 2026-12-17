@@ -118,13 +118,7 @@ class UpdateForm(FlaskForm):
 
 
 class GeventTimeoutMiddleware:
-    """Middleware to implement gevent.Timeout() for all requests.
-
-    Timeout raised in endpoint is turned to 504 already in dispatch_request(), while request context is still active,
-    so that after_request hooks and OTel instrumentation (status code in span and metrics, trace id) handle it as any
-    other response. Flask error handlers cannot be used as gevent.Timeout is not a subclass of Exception.
-    Timeouts raised elsewhere (e.g. in before_request hooks or teardown) are handled in __call__().
-    """
+    """Middleware to implement gevent.Timeout() for all requests"""
 
     def __init__(self, flask_app: Flask):
         self.app = flask_app.wsgi_app
@@ -141,7 +135,7 @@ class GeventTimeoutMiddleware:
             return resp(environ, start_response)
 
     def dispatch_request(self, *args, **kwargs):
-        """Replacement for Flask.dispatch_request() with handling of timeout"""
+        """Handle endpoint timeout within request context, so that OTel can record 504"""
         try:
             return self._dispatch_request(*args, **kwargs)
         except gevent.Timeout:
