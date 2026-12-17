@@ -6,6 +6,14 @@ import gevent
 import psycogreen.gevent
 import pytest
 import sqlalchemy
+from flask import request
+from opentelemetry.instrumentation.flask import FlaskInstrumentor
+from opentelemetry.sdk.metrics import MeterProvider
+from opentelemetry.sdk.metrics.export import InMemoryMetricReader
+from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace.export import SimpleSpanProcessor
+from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+from opentelemetry.trace import StatusCode
 from unittest.mock import patch
 
 from ..app import create_simple_app, GeventTimeoutMiddleware, db
@@ -86,3 +94,74 @@ def test_catch_timeout():
             application.test_client().get("/unhandled")
 
         db.session.rollback()
+
+
+@pytest.fixture
+def timeout_app():
+    """App with request timeout, /slow/<id> endpoint times out, /fast?slow_hook=1 times out in before_request"""
+    with patch.object(Configuration, "GEVENT_WORKER", True), patch.object(
+        Configuration, "GEVENT_REQUEST_TIMEOUT", 0.2
+    ):
+        application = create_simple_app()
+
+        @application.before_request
+        def slow_hook():
+            if request.args.get("slow_hook"):
+                gevent.sleep(1)
+
+        @application.route("/slow/<int:item_id>")
+        def slow(item_id):
+            gevent.sleep(1)
+            return "slow"
+
+        @application.route("/fast")
+        def fast():
+            return "fast"
+
+        yield application
+
+
+def test_timeout_out_of_endpoint(timeout_app):
+    """Timeout raised out of endpoint is handled by middleware"""
+    client = timeout_app.test_client()
+    assert client.get("/fast").status_code == 200
+    assert client.get("/fast?slow_hook=1").status_code == 504
+
+
+def test_timeout_otel_status_code(timeout_app):
+    """Timeout is a regular response for after_request hooks, OTel span and HTTP metrics"""
+    after_request_statuses = []
+
+    @timeout_app.after_request
+    def store_status(response):
+        after_request_statuses.append(response.status_code)
+        return response
+
+    exporter = InMemorySpanExporter()
+    tracer_provider = TracerProvider()
+    tracer_provider.add_span_processor(SimpleSpanProcessor(exporter))
+    reader = InMemoryMetricReader()
+    FlaskInstrumentor.instrument_app(
+        timeout_app,
+        tracer_provider=tracer_provider,
+        meter_provider=MeterProvider(metric_readers=[reader]),
+    )
+
+    assert timeout_app.test_client().get("/slow/1").status_code == 504
+    assert after_request_statuses == [504]
+
+    (span,) = exporter.get_finished_spans()
+    assert span.name == "GET /slow/<int:item_id>"
+    assert span.attributes["http.status_code"] == 504
+    assert span.status.status_code == StatusCode.ERROR
+
+    (point,) = [
+        point
+        for resource_metrics in reader.get_metrics_data().resource_metrics
+        for scope_metrics in resource_metrics.scope_metrics
+        for metric in scope_metrics.metrics
+        if metric.name == "http.server.duration"
+        for point in metric.data.data_points
+    ]
+    assert point.attributes["http.status_code"] == 504
+    assert point.attributes["http.target"] == "/slow/<int:item_id>"
