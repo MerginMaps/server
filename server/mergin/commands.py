@@ -4,7 +4,7 @@
 
 import click
 from flask import Flask
-import random
+import secrets
 import string
 import os
 from sqlalchemy import inspect
@@ -219,7 +219,7 @@ def add_commands(app: Flask):
             _echo_title("Creating admin user. Copy generated password.")
             username = User.generate_username(email)
             password_chars = string.ascii_letters + string.digits
-            password = "".join(random.choice(password_chars) for i in range(12))
+            password = "".join(secrets.choice(password_chars) for i in range(12))
             user = User(username=username, passwd=password, email=email, is_admin=True)
             user.active = True
             db.session.add(user)
