@@ -1243,6 +1243,11 @@ class FileDiff(db.Model):
         ).first()
 
         if end_diff:
+            if not os.path.exists(end_diff.abs_path):
+                logging.error(
+                    f"Missing diff file {end_diff.abs_path} for file {self.file_path_id}"
+                )
+                return False
             diffs_paths.append(end_diff.abs_path)
 
         if not diffs_paths:
