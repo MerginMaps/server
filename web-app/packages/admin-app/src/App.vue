@@ -32,7 +32,7 @@ SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-MerginMaps-Commercial
       </router-view>
       <router-view v-slot="{ Component }">
         <instance-maintenance-message v-if="pingData && pingData.maintenance" />
-        <CheckForUpdates />
+        <CheckForUpdates v-if="loggedUser" />
         <transition name="fade">
           <component :is="Component" />
         </transition>

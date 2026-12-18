@@ -1,7 +1,7 @@
 openapi: 3.0.0
 info:
   title: Mergin Maps console API
-  description: API of admin console, served by standalone console app. Requests need console session, except login, csrf, config and latest-version.
+  description: API of admin console, served by standalone console app. Requests need console session, except login, csrf and config.
   version: "0.1"
 servers:
   - url: /api
