@@ -547,7 +547,6 @@ def create_user():
             "confirm-email",
             "email/user_created.html",
             "Invitation to Mergin Maps",
-            password=form.password.data,
         )
 
     return jsonify(UserInfoSchema().dump(user)), 201

@@ -214,7 +214,9 @@ class DiskStorage(ProjectStorage):
                     os.path.join("v1", mergin_secure_filename(file.path)),
                 )
                 if not os.path.isfile(src):
-                    self.restore_versioned_file(file, template_project.latest_version)
+                    template_project.storage.restore_versioned_file(
+                        file.path, template_project.latest_version
+                    )
                 try:
                     copy_file(src, dest)
                 except (FileNotFoundError, IOError):
@@ -225,6 +227,22 @@ class DiskStorage(ProjectStorage):
                 except Exception as e:
                     self.delete()
                     raise InitializationError(str(e))
+
+    def ensure_latest_file(self, file: ProjectFile) -> bool:
+        """Make sure the latest version of a project file exists on disk.
+
+        Full gpkg files from diff updates are not kept forever (see optimize_storage) and might be missing.
+        Missing file is reconstructed from basefile and diffs if possible.
+        Returns True if file exists.
+        """
+        if os.path.exists(os.path.join(self.project_dir, file.location)):
+            return True
+
+        logging.warning(
+            f"Missing latest file {file.location} in project {self.project.id}, trying to restore it"
+        )
+        self.restore_versioned_file(file.path, self.project.latest_version)
+        return os.path.exists(os.path.join(self.project_dir, file.location))
 
     def file_size(self, file):
         file_path = os.path.join(self.project_dir, file)
@@ -267,6 +285,10 @@ class DiskStorage(ProjectStorage):
         from ..models import GeodiffActionHistory, ProjectVersion
 
         v_name = ProjectVersion.to_v_name(self.project.next_version())
+        if not self.ensure_latest_file(current_file):
+            return Err(
+                f"Basefile {current_file.location} is missing and could not be restored"
+            )
         basefile = os.path.join(self.project_dir, current_file.location)
         set_span_attributes(
             {
@@ -344,6 +366,10 @@ class DiskStorage(ProjectStorage):
         """Construct geodiff diff file from uploaded gpkg and current basefile. Returns diff metadata as a result.
         If action fails it returns geodiff error message.
         """
+        if not self.ensure_latest_file(current_file):
+            return Err(
+                f"Basefile {current_file.location} is missing and could not be restored"
+            )
         basefile = os.path.join(self.project_dir, current_file.location)
         diff_name = os.path.basename(diff_file)
         set_span_attributes(
@@ -431,6 +457,12 @@ class DiskStorage(ProjectStorage):
 
         base_meta, diffs = FileHistory.diffs_chain(file_id, version)
         if not (base_meta and diffs):
+            return
+
+        if not os.path.exists(base_meta.abs_path):
+            logging.error(
+                f"restore_versioned_file: basefile {base_meta.abs_path} is missing, unable to restore {file} at v{version}"
+            )
             return
 
         diffs_size = sum(os.path.getsize(d.abs_path) for d in diffs)
