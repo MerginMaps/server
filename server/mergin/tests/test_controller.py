@@ -7,7 +7,7 @@ import requests
 
 from ..auth.models import User
 from ..app import db
-from .utils import Response
+from .utils import Response, add_user, login
 
 
 def test_healthcheck(client, monkeypatch):
@@ -76,10 +76,27 @@ def test_server_updates(client):
         resp = client.get(url)
         assert resp.status_code == 400
 
+        # request to 3rd party api is time limited
+        assert mock.call_args.kwargs["timeout"]
+
         # 3rd party api failure
         mock.side_effect = requests.exceptions.RequestException("Some failure")
         resp = client.get(url)
         assert resp.status_code == 400
+
+        # 3rd party api not responding in time
+        mock.side_effect = requests.exceptions.Timeout("Read timed out")
+        resp = client.get(url)
+        assert resp.status_code == 400
+
+        # only server admins can ask, 3rd party api is not even contacted
+        mock.reset_mock()
+        add_user("user", "user")
+        login(client, "user", "user")
+        assert client.get(url).status_code == 403
+        client.get(url_for("/.mergin_auth_controller_logout"))
+        assert client.get(url).status_code == 401
+        assert not mock.called
 
 
 def test_save_diagnostic_log(client, app):

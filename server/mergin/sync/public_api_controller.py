@@ -949,18 +949,16 @@ def project_push(namespace, project_name):
         msg = err.messages[0] if type(err.messages) == list else "Invalid input data"
         abort(400, msg)
 
+    project_files = project.files
+    current_files = set(file.path for file in project_files)
     for item in upload_changes["added"]:
         # check if same file is not already uploaded
-        if not all(ele.path != item["path"] for ele in project.files):
+        if item["path"] in current_files:
             abort(400, f"File {item['path']} has been already uploaded")
 
     # Check user data limit
-    updated_files = list(
-        filter(
-            lambda i: i.path in [f["path"] for f in upload_changes["updated"]],
-            project.files,
-        )
-    )
+    updated_paths = set(f["path"] for f in upload_changes["updated"])
+    updated_files = [file for file in project_files if file.path in updated_paths]
     additional_disk_usage = (
         sum(
             file["size"] for file in upload_changes["added"] + upload_changes["updated"]

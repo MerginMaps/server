@@ -27,6 +27,17 @@ class Configuration(object):
     # domain of session cookie, set to parent domain (e.g. .example.com) to share session
     # with console served on subdomain, by default cookie is valid for current host only
     SESSION_COOKIE_DOMAIN = config("SESSION_COOKIE_DOMAIN", default=None)
+    # send the web session cookie over HTTPS only; on by default when the deployment
+    # is served over HTTPS (browsers drop Secure cookies set over plain HTTP)
+    SESSION_COOKIE_SECURE = config(
+        "SESSION_COOKIE_SECURE",
+        default=str(config("MERGIN_BASE_URL", default=""))
+        .lower()
+        .startswith("https://"),
+        cast=bool,
+    )
+    # do not send the web session cookie with cross-site subrequests and form posts (CSRF)
+    SESSION_COOKIE_SAMESITE = config("SESSION_COOKIE_SAMESITE", default="Lax")
 
     # Mergin DB related
     SQLALCHEMY_TRACK_MODIFICATIONS = config(

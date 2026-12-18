@@ -302,3 +302,62 @@ def test_version_file_restore(diff_project):
             [(item.rank, item.end) for item in checkpoints]
         )
     ).count() == len(checkpoints)
+
+
+def _prepare_project_with_checkpoint(working_dir: str) -> Project:
+    """Prepare project where base.gpkg (v1) is updated with diffs in v8 and v9 only.
+    Restore of v9 needs merged diff (checkpoint) v5-v8 which consists only of v8 diff.
+    """
+    basefile = os.path.join(working_dir, "base.gpkg")
+    project = _prepare_restore_project(working_dir)
+    for _ in range(6):
+        create_blank_version(project)
+    for i in range(2):
+        execute_query(basefile, f"UPDATE simple SET rating={i}")
+        push_change(project, "updated", "base.gpkg", working_dir)
+    assert project.latest_version == 9
+    return project
+
+
+@pytest.mark.parametrize(
+    "removed,restorable",
+    [
+        ([], True),
+        (["v9/base.gpkg"], True),
+        (["v9/base.gpkg", "v1/base.gpkg"], False),  # basefile missing
+        (["v9/base.gpkg", "diff_v9"], False),  # latest diff missing
+        (["v9/base.gpkg", "diff_v8"], False),  # diff needed for checkpoint missing
+    ],
+)
+def test_ensure_latest_file(app, removed, restorable):
+    """Test latest gpkg is restored if missing, or it fails gracefully if it can not be restored"""
+    working_dir = os.path.join(TMP_DIR, "test_ensure_latest_file")
+    p = _prepare_project_with_checkpoint(working_dir)
+    file_path_id = (
+        ProjectFilePath.query.filter_by(project_id=p.id, path="base.gpkg").first().id
+    )
+    latest_file = next(f for f in p.files if f.path == "base.gpkg")
+    latest_gpkg = os.path.join(p.storage.project_dir, latest_file.location)
+    shutil.copy(latest_gpkg, latest_gpkg + "_backup")
+    for item in removed:
+        if item.startswith("diff_v"):
+            diff = FileDiff.query.filter_by(
+                file_path_id=file_path_id, rank=0, version=int(item[6:])
+            ).first()
+            os.remove(diff.abs_path)
+        else:
+            os.remove(os.path.join(p.storage.project_dir, item))
+
+    assert p.storage.ensure_latest_file(latest_file) is restorable
+    assert os.path.exists(latest_gpkg) is restorable
+    if restorable:
+        assert gpkgs_are_equal(latest_gpkg, latest_gpkg + "_backup")
+
+
+def test_ensure_latest_file_not_restorable_basefile(app):
+    """Latest file which is a full upload (not a diff update) can not be reconstructed"""
+    working_dir = os.path.join(TMP_DIR, "test_ensure_latest_file_basefile")
+    p = _prepare_restore_project(working_dir)
+    latest_file = next(f for f in p.files if f.path == "base.gpkg")
+    os.remove(os.path.join(p.storage.project_dir, latest_file.location))
+    assert p.storage.ensure_latest_file(latest_file) is False

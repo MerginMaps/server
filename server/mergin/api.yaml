@@ -19,6 +19,10 @@ paths:
                 $ref: "#/components/schemas/ServerVersion"
         "400":
           $ref: "#/components/responses/BadRequestResp"
+        "401":
+          $ref: "#/components/responses/UnauthorizedError"
+        "403":
+          $ref: "#/components/responses/Forbidden"
         "404":
           $ref: "#/components/responses/NotFoundResp"
       x-openapi-router-controller: mergin.controller
@@ -55,6 +59,8 @@ components:
   responses:
     UnauthorizedError:
       description: Authentication information is missing or invalid.
+    Forbidden:
+      description: Access is denied.
     NotFoundResp:
       description: Not found
     BadRequestResp:

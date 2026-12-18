@@ -60,6 +60,7 @@ from .utils import (
     create_workspace,
     DateTimeEncoder,
     execute_query,
+    gpkgs_are_equal,
     login,
     file_info,
     login_as_admin,
@@ -1891,6 +1892,129 @@ def test_push_force_update_size_limit(client):
     assert not diff_files
 
 
+def _push_diff_and_remove_latest_gpkg(client, remove_basefile=False):
+    """Push diff update of base.gpkg (v2) and remove its full gpkg file from disk.
+    Optionally remove also basefile (v1) so latest gpkg can not be reconstructed.
+    """
+    changes = _get_changes_with_diff(test_project_dir)
+    upload, upload_dir = create_transaction("mergin", changes)
+    upload_chunks(upload_dir, upload.changes)
+    resp = client.post(f"/v1/project/push/finish/{upload.transaction_id}")
+    assert resp.status_code == 200
+
+    project = Project.query.filter_by(
+        name=test_project, workspace_id=test_workspace_id
+    ).first()
+    latest_gpkg = os.path.join(project.storage.project_dir, "v2", "base.gpkg")
+    os.remove(latest_gpkg)
+    if remove_basefile:
+        os.remove(os.path.join(project.storage.project_dir, "v1", "base.gpkg"))
+    return project, latest_gpkg
+
+
+@pytest.mark.parametrize("remove_basefile,expected", [(False, 200), (True, 422)])
+def test_push_diff_missing_latest_gpkg(client, remove_basefile, expected):
+    """Push with diff on top of latest gpkg which is not on disk"""
+    project, latest_gpkg = _push_diff_and_remove_latest_gpkg(client, remove_basefile)
+
+    working_dir = os.path.join(TMP_DIR, "test_push_diff_missing_latest_gpkg")
+    if os.path.exists(working_dir):
+        shutil.rmtree(working_dir)
+    shutil.copytree(test_project_dir, working_dir)
+    # local copy of base.gpkg is at v2, i.e. inserted_1_A.gpkg
+    shutil.copy(
+        os.path.join(working_dir, "inserted_1_A.gpkg"),
+        os.path.join(working_dir, "base.gpkg"),
+    )
+    changes = {
+        "added": [],
+        "removed": [],
+        "updated": [create_diff_meta("base.gpkg", "inserted_1_B.gpkg", working_dir)],
+    }
+    upload, upload_dir = create_transaction("mergin", changes, version=2)
+    upload_chunks(upload_dir, upload.changes, src_dir=working_dir)
+    resp = client.post(f"/v1/project/push/finish/{upload.transaction_id}")
+    assert resp.status_code == expected
+    if expected == 200:
+        # latest gpkg was reconstructed from basefile and diff and new diff was applied on it
+        assert gpkgs_are_equal(
+            latest_gpkg, os.path.join(test_project_dir, "inserted_1_A.gpkg")
+        )
+        assert gpkgs_are_equal(
+            os.path.join(project.storage.project_dir, "v3", "base.gpkg"),
+            os.path.join(test_project_dir, "inserted_1_B.gpkg"),
+        )
+    else:
+        assert "missing and could not be restored" in resp.json["detail"]
+        assert project.latest_version == 2
+
+
+@pytest.mark.parametrize(
+    "remove_basefile,expected_change",
+    [
+        (False, PushChangeType.UPDATE_DIFF),
+        (True, PushChangeType.UPDATE),
+    ],
+)
+def test_push_no_diff_missing_latest_gpkg(client, remove_basefile, expected_change):
+    """Force update of gpkg when latest gpkg is not on disk.
+    Server should reconstruct latest gpkg to create diff, otherwise fallback to plain force update.
+    """
+    project, latest_gpkg = _push_diff_and_remove_latest_gpkg(client, remove_basefile)
+
+    working_dir = os.path.join(TMP_DIR, "test_push_no_diff_missing_latest_gpkg")
+    if os.path.exists(working_dir):
+        shutil.rmtree(working_dir)
+    shutil.copytree(test_project_dir, working_dir)
+    # base.gpkg was modified from v2 (inserted_1_A.gpkg) to inserted_1_B.gpkg, without diff
+    shutil.copy(
+        os.path.join(working_dir, "inserted_1_B.gpkg"),
+        os.path.join(working_dir, "base.gpkg"),
+    )
+    changes = {
+        "added": [],
+        "removed": [],
+        "updated": [file_info(working_dir, "base.gpkg", chunk_size=CHUNK_SIZE)],
+    }
+    upload, upload_dir = create_transaction("mergin", changes, version=2)
+    upload_chunks(upload_dir, upload.changes, src_dir=working_dir)
+    resp = client.post(f"/v1/project/push/finish/{upload.transaction_id}")
+    assert resp.status_code == 200
+    assert project.latest_version == 3
+    fh = project.get_latest_version().changes.first()
+    assert fh.path == "base.gpkg"
+    assert fh.change == expected_change.value
+    assert gpkgs_are_equal(
+        os.path.join(project.storage.project_dir, "v3", "base.gpkg"),
+        os.path.join(test_project_dir, "inserted_1_B.gpkg"),
+    )
+    if expected_change is PushChangeType.UPDATE_DIFF:
+        assert os.path.exists(latest_gpkg)
+
+
+def test_clone_project_missing_latest_gpkg(client):
+    """Clone project where latest gpkg is not on disk"""
+    template, latest_gpkg = _push_diff_and_remove_latest_gpkg(client)
+
+    resp = client.post(
+        f"/v1/project/clone/{test_workspace_name}/{test_project}",
+        data=json.dumps({"project": "clone_missing_gpkg"}),
+        headers=json_headers,
+    )
+    assert resp.status_code == 200
+    project = Project.query.filter_by(
+        name="clone_missing_gpkg", workspace_id=test_workspace_id
+    ).first()
+    cloned_gpkg = next(f for f in project.files if f.path == "base.gpkg")
+    assert gpkgs_are_equal(
+        os.path.join(project.storage.project_dir, cloned_gpkg.location),
+        os.path.join(test_project_dir, "inserted_1_A.gpkg"),
+    )
+    # latest gpkg of template project was reconstructed as well
+    assert os.path.exists(latest_gpkg)
+    shutil.rmtree(project.storage.project_dir)
+
+
 clone_project_data = [
     ({"project": " clone "}, "mergin", 200),  # clone own project
     (
@@ -2574,6 +2698,114 @@ def add_project_version(project, changes, version=None):
     db.session.add(pv)
     db.session.commit()
     return pv
+
+
+def test_project_version_multiple_changes_integrity(client):
+    """Project version with many file changes links each change to its own file, diff basefile and latest files"""
+    project = Project.query.filter_by(
+        name=test_project, workspace_id=test_workspace_id
+    ).first()
+    original_files = {f.path: f for f in project.files}
+    paths = [f"multi_{i}.gpkg" for i in range(5)]
+
+    def file_meta(path: str, size: int) -> dict:
+        return {
+            "path": path,
+            "size": size,
+            "checksum": hashlib.sha1(path.encode()).hexdigest(),
+        }
+
+    # files get different sizes so a mismatch between file paths and their history is detectable
+    pv_added = add_project_version(
+        project, {"added": [file_meta(p, 100 + i) for i, p in enumerate(paths)]}
+    )
+    pv_updated = add_project_version(
+        project,
+        {
+            "updated": [
+                {
+                    **file_meta(p, 200 + i),
+                    "diff": file_meta(f"{p}-diff-{uuid.uuid4()}", 10 + i),
+                }
+                for i, p in enumerate(paths)
+            ]
+        },
+    )
+
+    added = {fh.path: fh for fh in pv_added.changes.all()}
+    updated = pv_updated.changes.all()
+    assert len(updated) == len(paths)
+    for fh in updated:
+        assert fh.change == PushChangeType.UPDATE_DIFF.value
+        assert fh.diff.basefile_id == added[fh.path].id
+        assert fh.diff.file_path_id == fh.file_path_id
+        assert fh.diff.size == 10 + paths.index(fh.path)
+
+    files = {f.path: f for f in project.files}
+    assert set(files) == set(original_files) | set(paths)
+    for i, path in enumerate(paths):
+        assert files[path].size == 200 + i
+        assert files[path].diff.path.startswith(f"{path}-diff-")
+    assert project.disk_usage == sum(f.size for f in files.values())
+    assert pv_updated.project_size == project.disk_usage
+
+    # removed files are dropped from latest files, re-added file reuses its file path
+    add_project_version(
+        project, {"removed": [file_meta(p, 200 + i) for i, p in enumerate(paths)]}
+    )
+    assert {f.path for f in project.files} == set(original_files)
+    pv_readded = add_project_version(project, {"added": [file_meta(paths[0], 300)]})
+    readded = pv_readded.changes.one()
+    assert readded.file_path_id == added[paths[0]].file_path_id
+    assert project.disk_usage == sum(f.size for f in project.files)
+
+
+def test_project_files_cache(client):
+    """Project files are reused only while latest file history ids are the same"""
+    project = Project.query.filter_by(
+        name=test_project, workspace_id=test_workspace_id
+    ).first()
+    original_files = project.files
+    original_paths = {f.path for f in original_files}
+    assert original_files
+
+    # altering returned objects does not affect next call
+    original_files[0].size = -1
+    original_files[0].path = "altered"
+    original_files.clear()
+    assert {f.path for f in project.files} == original_paths
+    assert all(f.size >= 0 for f in project.files)
+
+    # files are updated with a new version even in the same project instance
+    new_file = {"path": "cache_test.txt", "size": 10, "checksum": "abc"}
+    pv = ProjectVersion(
+        project,
+        project.next_version(),
+        project.creator_id,
+        files_changes_from_upload(
+            {"added": [new_file]}, location_dir=f"v{project.next_version()}"
+        ),
+        ip="127.0.0.1",
+    )
+    db.session.add(pv)
+    assert {f.path for f in project.files} == original_paths | {"cache_test.txt"}
+
+    # rollback restores file history ids and thus files
+    db.session.rollback()
+    assert {f.path for f in project.files} == original_paths
+
+    # files are recalculated when cached ids are reset
+    project.latest_project_files.file_history_ids = None
+    db.session.commit()
+    assert {f.path for f in project.files} == original_paths
+
+    # removing a file is reflected
+    removed = next(iter(original_paths))
+    add_project_version(
+        project,
+        {"removed": [{"path": removed, "size": 0, "checksum": ""}]},
+    )
+    assert {f.path for f in project.files} == original_paths - {removed}
 
 
 def test_project_version_integrity(client):
