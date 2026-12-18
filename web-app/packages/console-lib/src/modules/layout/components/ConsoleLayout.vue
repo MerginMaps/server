@@ -44,7 +44,7 @@ SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-MerginMaps-Commercial
 import { useRouterTitle } from '@mergin/lib'
 import { IconAlertTriangle } from '@tabler/icons-vue'
 import { useStorage } from '@vueuse/core'
-import { computed, onMounted } from 'vue'
+import { computed, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
 import ConsoleSidebar from './ConsoleSidebar.vue'
@@ -61,6 +61,7 @@ import {
 } from '@/components/ui/sidebar'
 import CheckForUpdates from '@/modules/console/components/CheckForUpdates.vue'
 import { useConsoleStore } from '@/modules/console/store'
+import { useSessionStore } from '@/modules/session/store'
 
 /**
  * Console shell: sidebar, page header with title, maintenance / update alerts
@@ -88,6 +89,7 @@ const props = withDefaults(
 
 const route = useRoute()
 const consoleStore = useConsoleStore()
+const sessionStore = useSessionStore()
 
 const menuItems = useMenuItems()
 const items = computed(() => props.items ?? menuItems.value)
@@ -108,8 +110,13 @@ const heading = computed(() => {
   return Array.isArray(title) ? title[0] : title
 })
 
-// latest server version for update banner (once, when check for updates is on)
-onMounted(() => {
-  if (props.checkForUpdates) consoleStore.checkVersions()
-})
+// latest server version for update banner, when check for updates is on and user is signed in
+// (endpoint needs console access, so it is never called anonymously)
+watch(
+  () => props.checkForUpdates && sessionStore.isLoggedIn,
+  (enabled) => {
+    if (enabled) consoleStore.checkVersions()
+  },
+  { immediate: true }
+)
 </script>
