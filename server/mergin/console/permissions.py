@@ -10,9 +10,7 @@ from flask_login import current_user
 
 
 # console endpoints available without signing in, other editions can add more (create_console_app)
-PUBLIC_PATHS = frozenset(
-    f"/api/{path}" for path in ("login", "csrf", "config", "latest-version")
-)
+PUBLIC_PATHS = frozenset(f"/api/{path}" for path in ("login", "csrf", "config"))
 # console endpoints which do not change any data and need only read permission
 READ_PATHS = frozenset(("/api/logout",))
 READ_METHODS = frozenset(("GET", "HEAD", "OPTIONS"))

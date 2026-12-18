@@ -158,12 +158,12 @@ def test_latest_version(console_app, console_client, monkeypatch):
         def json():
             return {"ce": {"version": "2030.1.2", "info_url": "https://example.com"}}
 
-    monkeypatch.setattr("mergin.controller.requests.get", lambda url: _Resp())
+    monkeypatch.setattr("mergin.controller.requests.get", lambda url, **kwargs: _Resp())
     resp = console_client.get("/api/latest-version")
     assert resp.status_code == 200
     assert (resp.json["major"], resp.json["minor"], resp.json["fix"]) == (2030, 1, 2)
-    # public as /v1/latest-version, it is shown on sign in page too
-    assert console_app.test_client().get("/api/latest-version").status_code == 200
+    # needs console access, anonymous requests must not make the server call out
+    assert console_app.test_client().get("/api/latest-version").status_code == 401
 
 
 def test_public_endpoints(console_app):
