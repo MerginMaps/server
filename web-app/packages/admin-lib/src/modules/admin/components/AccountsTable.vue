@@ -10,6 +10,7 @@
         </template>
         <template #headerActions>
           <PButton
+            v-if="canWriteConsole"
             icon="ti ti-users-plus"
             @click="createUserDialog"
             label="Add user"
@@ -155,7 +156,7 @@ export default defineComponent({
     }
   },
   computed: {
-    ...mapState(useAdminStore, ['users', 'loading'])
+    ...mapState(useAdminStore, ['users', 'loading', 'canWriteConsole'])
   },
   created() {
     this.initFromQuery()

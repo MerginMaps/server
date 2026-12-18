@@ -15,9 +15,14 @@ from .app import parse_version_string
 LATEST_VERSION_TIMEOUT = (3, 5)
 
 
-@auth_required(permissions=["admin"])
+@auth_required
 def get_latest_version():
-    """Parse information about available server updates from 3rd party service"""
+    """Parse information about available server updates from 3rd party service.
+
+    Only for users with console access, so anonymous requests cannot make the server call out.
+    """
+    if not current_user.has_console_access:
+        abort(403, "You do not have access to console.")
     try:
         req = requests.get(
             current_app.config["STATISTICS_URL"] + "/latest-versions",

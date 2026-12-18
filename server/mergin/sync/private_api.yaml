@@ -8,8 +8,6 @@ servers:
 tags:
   - name: account
     description: Mergin account
-  - name: admin
-    description: Requires admin role
   - name: project
     description: Related to mergin project
 paths:
@@ -171,100 +169,6 @@ paths:
                         $ref: "#/components/schemas/ProjectAccessRequestList"
         "401":
           $ref: "#/components/responses/UnauthorizedError"
-  /admin/projects:
-    get:
-      tags:
-        - project
-        - admin
-      summary: List projects (incl. inactive ones)
-      description: Paginate over all projects with optional filter by name/workspace and sorting
-      operationId: mergin.sync.private_api_controller.list_projects
-      parameters:
-        - $ref: "#/components/parameters/Page"
-        - $ref: "#/components/parameters/PerPage"
-        - $ref: "#/components/parameters/OrderParams"
-        - name: like
-          in: query
-          description: Filter projects by name or workspace name with ilike pattern
-          required: false
-          schema:
-            type: string
-            example: survey
-      responses:
-        "200":
-          description: List of projects
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  count:
-                    type: integer
-                    description: Total number of all projects
-                    example: 20
-                  items:
-                    type: array
-                    items:
-                      $ref: "#/components/schemas/ProjectListItem"
-        "400":
-          $ref: "#/components/responses/BadStatusResp"
-        "401":
-          $ref: "#/components/responses/UnauthorizedError"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-  /project/removed-project/{id}:
-    delete:
-      deprecated: true
-      tags:
-        - project
-        - admin
-      summary: Delete removed project specified with id
-      description: Delete removed project permanently, including associated files
-      operationId: mergin.sync.private_api_controller.force_project_delete
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: string
-      responses:
-        "204":
-          description: OK
-        "400":
-          $ref: "#/components/responses/BadStatusResp"
-        "401":
-          $ref: "#/components/responses/UnauthorizedError"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "404":
-          $ref: "#/components/responses/NotFoundResp"
-  /project/removed-project/restore/{id}:
-    post:
-      tags:
-        - project
-        - admin
-      summary: Restore removed project specified with id
-      description: Restore removed project, project is again accessible to its creator but access permissions have been cleared
-      operationId: mergin.sync.private_api_controller.restore_project
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: string
-      responses:
-        "201":
-          description: OK
-        "400":
-          $ref: "#/components/responses/BadStatusResp"
-        "401":
-          $ref: "#/components/responses/UnauthorizedError"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "404":
-          $ref: "#/components/responses/NotFoundResp"
-        "409":
-          $ref: "#/components/responses/ConflictResp"
   /project/templates:
     get:
       tags:
@@ -560,40 +464,6 @@ components:
       type: string
       pattern: '^$|^v\d+$'
       example: v2
-    ProjectListItem:
-      type: object
-      properties:
-        id:
-          type: string
-        name:
-          type: string
-          example: survey
-        namespace:
-          type: string
-          description: workspace name
-          example: john.doe
-        disk_usage:
-          type: integer
-          example: 1024
-        version:
-          $ref: "#/components/schemas/VersionName"
-        created:
-          type: string
-          format: date-time
-          example: 2018-11-30T08:47:58Z
-        updated:
-          type: string
-          format: date-time
-          example: 2018-12-30T08:47:58Z
-        removed_at:
-          nullable: true
-          type: string
-          format: date-time
-          example: 2019-11-30T08:47:58Z
-        removed_by:
-          nullable: true
-          type: string
-          example: john.doe
     PaginatedList:
       type: object
       properties:

@@ -4,6 +4,7 @@
 
 from abc import ABC, abstractmethod
 from enum import Enum
+from typing import Optional
 
 
 class AbstractWorkspace:
@@ -188,6 +189,13 @@ class WorkspaceHandler(ABC):
         Return number of workspace editors in current server instance
         """
         pass
+
+    @staticmethod
+    def user_removal_error(user) -> Optional[str]:
+        """
+        Return reason why user account cannot be removed by console admin, None if it can be removed
+        """
+        return None
 
 
 class AbstractProjectHandler(ABC):

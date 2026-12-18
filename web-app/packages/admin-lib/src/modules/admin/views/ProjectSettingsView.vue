@@ -5,13 +5,14 @@
       <app-settings :items="settingsItems">
         <template #publicProject>
           <div class="flex-shrink-0 paragraph-p1">
-            <PInputSwitch :model-value="project?.access?.public" disabled />
+            <PInputSwitch :model-value="project?.public" disabled />
           </div>
         </template>
         <template #deleteProject>
           <div class="flex-shrink-0">
             <PButton
               @click="confirmDelete"
+              :disabled="!adminStore.canWriteConsole"
               severity="danger"
               data-cy="project-delete-btn"
               label="Delete project"
@@ -31,18 +32,16 @@ import {
   AppSettingsItemConfig,
   ConfirmDialog,
   ConfirmDialogProps,
-  useDialogStore,
-  useProjectStore
+  useDialogStore
 } from '@mergin/lib'
 import { computed } from 'vue'
 
 import { useAdminStore } from '@/modules/admin/store'
 
-const projectStore = useProjectStore()
 const dialogStore = useDialogStore()
 const adminStore = useAdminStore()
 
-const project = computed(() => projectStore.project)
+const project = computed(() => adminStore.project)
 
 const settingsItems = computed<AppSettingsItemConfig[]>(() => [
   {

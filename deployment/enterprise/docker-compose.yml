@@ -24,6 +24,26 @@ services:
       - db
     networks:
       - mergin
+  console:
+    # admin console backend, the same image as server with different entry point
+    image: lutraconsulting/merginmaps-backend-ee:2026.11.1
+    container_name: merginmaps-console
+    restart: always
+    user: 901:999
+    command: ["gunicorn -w 2 --config config.py mergin_console:application"]
+    volumes:
+      # console permanently removes projects, it needs the same data dir as server
+      - ./data:/data
+    env_file:
+      - .prod.env
+      - ../common/telemetry/.otel.env
+    environment:
+      # just to distinguish telemetry source (if enabled), does not affect functionality
+      - OTEL_SERVICE_NAME=console
+    depends_on:
+      - db
+    networks:
+      - mergin
   web:
     image: lutraconsulting/merginmaps-frontend-ee:2026.11.1
     container_name: merginmaps-web
@@ -43,11 +63,15 @@ services:
     ports:
       - "8080:8080"
       - "8081:8081"
+      # If serving admin console on its own domain, uncomment the next line
+      # - "8083:8083"
     volumes:
       - ./data:/data  # map data dir to host
       - ../common/nginx.conf:/etc/nginx/templates/default.conf.template
       # If using sso, uncomment the next line
       # - ./sso/sso-nginx.conf:/etc/nginx/templates/sso.conf.template
+      # If serving admin console on its own domain (e.g. console.company.com), uncomment the next line
+      # - ./console/console-nginx.conf:/etc/nginx/templates/console.conf.template
     networks:
       - mergin
     depends_on:

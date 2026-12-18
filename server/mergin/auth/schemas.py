@@ -66,6 +66,9 @@ class UserSchema(ma.SQLAlchemyAutoSchema):
 
     profile = fields.Nested(UserProfileSchema())
     scheduled_removal = DateTimeWithZ(attribute="removal_at", dump_only=True)
+    console_permission = fields.String(
+        attribute="console_permission_level", dump_only=True, allow_none=True
+    )
 
     class Meta:
         model = User
@@ -74,7 +77,7 @@ class UserSchema(ma.SQLAlchemyAutoSchema):
             "username",
             "email",
             "active",
-            "is_admin",
+            "console_permission",
             "verified_email",
             "profile",
             "scheduled_removal",

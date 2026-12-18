@@ -88,30 +88,20 @@
               </div>
             </template>
             <template #adminAccess>
-              <div class="flex-shrink-0 paragraph-p1">
-                <div
-                  class="flex align-items-center flex-shrink-0"
-                  data-cy="profile-notification"
-                >
-                  <PButton
-                    :severity="user?.is_admin ? 'danger' : 'warning'"
-                    :disabled="
-                      !instanceStore.configData?.enable_superadmin_assignment
-                    "
-                    @click="switchAdminAccess"
-                    :label="
-                      !user?.is_admin
-                        ? 'Grant admin access'
-                        : 'Revoke admin access'
-                    "
-                  />
-                </div>
+              <div class="flex-shrink-0 paragraph-p1" style="min-width: 12rem">
+                <app-dropdown
+                  data-cy="account-console-permission"
+                  :options="consolePermissionOptions"
+                  :disabled="!canChangeConsolePermission"
+                  v-model="consolePermission"
+                />
               </div>
             </template>
             <template #accountActivation>
               <div class="flex-shrink-0">
                 <PButton
                   @click="changeStatusDialog"
+                  :disabled="!adminStore.canWriteConsole"
                   :severity="user?.active ? 'warning' : 'secondary'"
                   :label="
                     user?.active ? 'Deactivate account' : 'Activate account'
@@ -124,6 +114,9 @@
               <div class="flex-shrink-0">
                 <PButton
                   @click="confirmDeleteUser"
+                  :disabled="
+                    !adminStore.canWriteConsole || !!user?.console_permission
+                  "
                   severity="danger"
                   data-cy="profile-close-account-btn"
                   label="Delete account"
@@ -146,10 +139,12 @@ import {
   ConfirmDialogProps,
   AppSettings,
   AppSettingsItemConfig,
-  useInstanceStore,
+  AppDropdown,
+  ConsolePermission,
+  DropdownOption,
   useUserStore
 } from '@mergin/lib'
-import { computed, watch, watchEffect } from 'vue'
+import { computed, onMounted, watch, watchEffect } from 'vue'
 import { useRoute } from 'vue-router'
 
 import CopyPill from '@/common/components/CopyPill.vue'
@@ -160,7 +155,6 @@ import { useAdminStore } from '@/modules/admin/store'
 const route = useRoute()
 const adminStore = useAdminStore()
 const dialogStore = useDialogStore()
-const instanceStore = useInstanceStore()
 const userStore = useUserStore()
 
 const settingsItems = computed<AppSettingsItemConfig[]>(() => [
@@ -174,9 +168,11 @@ const settingsItems = computed<AppSettingsItemConfig[]>(() => [
   {
     key: 'adminAccess',
     title: 'Access to admin panel',
-    description: user.value?.is_admin
-      ? 'User has access to the admin panel.'
-      : 'User does not have access to the admin panel.'
+    description: !user.value?.console_permission
+      ? 'User does not have access to the admin panel.'
+      : user.value.console_permission === 'write'
+      ? 'User can view and manage all users and projects in the admin panel.'
+      : 'User can view all users and projects in the admin panel, but cannot change them.'
   },
   {
     key: 'accountActivation',
@@ -188,8 +184,9 @@ const settingsItems = computed<AppSettingsItemConfig[]>(() => [
   {
     key: 'deleteAccount',
     title: 'Delete account',
-    description:
-      'Deleting this user will remove them and all their data. This action cannot be undone.'
+    description: user.value?.console_permission
+      ? 'Remove access to the admin panel before deleting this user.'
+      : 'Deleting this user will remove them and all their data. This action cannot be undone.'
   }
 ])
 
@@ -279,11 +276,50 @@ const confirmDeleteUser = () => {
   })
 }
 
-const switchAdminAccess = async () => {
-  const props: ConfirmDialogProps = !user.value?.is_admin
+const NO_CONSOLE_ACCESS = 'none'
+const consolePermissionOptions: DropdownOption[] = [
+  { label: 'No access', value: NO_CONSOLE_ACCESS },
+  {
+    label: 'Read only',
+    value: 'read',
+    description: 'Can view all users and projects'
+  },
+  {
+    label: 'Read and write',
+    value: 'write',
+    description: 'Can view and manage all users and projects'
+  }
+]
+
+const canChangeConsolePermission = computed(
+  () =>
+    adminStore.canWriteConsole &&
+    !!adminStore.consoleConfig?.enable_superadmin_assignment &&
+    !!user.value?.active
+)
+
+/** Selected value is applied only after confirmation, so getter always reflects stored user */
+const consolePermission = computed<string>({
+  get: () => user.value?.console_permission ?? NO_CONSOLE_ACCESS,
+  set: (value) => {
+    if (value !== consolePermission.value) {
+      confirmConsolePermission(
+        value === NO_CONSOLE_ACCESS ? null : (value as ConsolePermission)
+      )
+    }
+  }
+})
+
+const confirmConsolePermission = (permission: ConsolePermission | null) => {
+  const props: ConfirmDialogProps = permission
     ? {
-        text: `Are you sure to grant access to admin panel to this user?`,
-        description: `This person will have full management access to all data on the server. They will see all users and projects and can update or remove them.`,
+        text: `Are you sure to grant ${
+          permission === 'write' ? 'read and write' : 'read-only'
+        } access to admin panel to this user?`,
+        description:
+          permission === 'write'
+            ? 'This person will have full management access to all data on the server. They will see all users and projects and can update or remove them.'
+            : 'This person will see all users and projects on the server, but will not be able to change them.',
         hint: user.value.username,
         confirmText: 'Grant access',
         confirmField: {
@@ -305,18 +341,22 @@ const switchAdminAccess = async () => {
       }
   const listeners = {
     confirm: async () =>
-      await adminStore.updateUser({
+      await adminStore.updateConsolePermission({
         username: user.value.username,
-        data: {
-          is_admin: !user.value.is_admin
-        }
+        permission
       })
   }
   dialogStore.show({
     component: ConfirmDialog,
-    params: { props, listeners, dialog: { header: 'Admin access' } }
+    params: { props, listeners, dialog: { header: 'Admin panel access' } }
   })
 }
+
+onMounted(() => {
+  if (!adminStore.consoleConfig) {
+    adminStore.fetchConsoleConfig()
+  }
+})
 </script>
 
 <style lang="scss" scoped>

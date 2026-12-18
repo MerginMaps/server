@@ -1,5 +1,11 @@
+<!--
+Copyright (C) Lutra Consulting Limited
+
+SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-MerginMaps-Commercial
+-->
+
 <template>
-  <admin-layout v-if="project">
+  <admin-layout>
     <app-container>
       <app-section ground>
         <template #header>
@@ -8,15 +14,7 @@
         <template #headerActions>
           <slot name="action-button"></slot>
           <PButton
-            severity="secondary"
-            @click="downloadArchive"
-            data-cy="project-download-btn"
-            icon="ti ti-download"
-            class="mr-2"
-            label="Download"
-            :disabled="projectStore.projectDownloading"
-          />
-          <PButton
+            v-if="project && !project.removed_at"
             severity="secondary"
             @click="openDashboard"
             data-cy="project-dashboard"
@@ -27,196 +25,123 @@
       </app-section>
     </app-container>
 
-    <app-container>
-      <app-section class="p-4">
-        <div class="flex flex-column row-gap-3">
-          <h2 class="headline-h2" data-cy="project-name">
-            <template v-if="showWorkspaceName"
-              ><router-link
-                class="workspace-name-link"
-                v-tooltip.top="'Open workspace detail'"
-                :to="{
-                  name: 'adminWorkspace',
-                  params: { id: project?.workspace_id }
-                }"
-              >
-                {{ project?.namespace }}
-              </router-link>
-              / </template
-            >{{ project?.name }}
-          </h2>
-          <dl
-            class="project-view-detail-list paragraph-p5 flex flex-column gap-3"
-          >
-            <div>
-              <dt class="paragraph-p6 opacity-80">Project ID</dt>
-              <dd class="font-semibold" data-cy="project-id">
-                <copy-pill :value="project?.id" label="Project ID" />
-              </dd>
-            </div>
-            <div>
-              <dt class="paragraph-p6 opacity-80">Created</dt>
-              <dd class="font-semibold" data-cy="project-owner">
-                {{ $filters.datetime(project?.created) }}
-              </dd>
-            </div>
-            <div>
-              <dt class="paragraph-p6 opacity-80">Updated</dt>
-              <dd class="font-semibold" data-cy="project-created">
-                {{ $filters.datetime(project?.updated) }}
-              </dd>
-            </div>
-            <div>
-              <dt class="paragraph-p6 opacity-80">Disk usage</dt>
-              <dd class="font-semibold" data-cy="project-created">
-                {{ $filters.filesize(project?.disk_usage, 'MB') }}
-              </dd>
-            </div>
-          </dl>
-        </div>
-      </app-section>
-    </app-container>
-
-    <app-container>
-      <PTabView
-        :active-index="activeTabIndex"
-        @tab-click="(e) => tabClick(e.index)"
-        data-cy="project-tab-nav"
-        :pt="{
-          root: {
-            class: 'relative z-auto'
-          },
-          nav: {
-            style: {
-              backgroundColor: 'transparent',
-              maxWidth: '1120px'
-            },
-            class: 'mx-auto px-3 lg:px-0 border-transparent'
-          },
-          panelContainer: {
-            style: {
-              backgroundColor: 'transparent'
-            },
-            class: 'py-0 px-3'
-          }
-        }"
-      >
-        <PTabPanel
-          v-for="tab in tabs"
-          :header="tab.header"
-          :key="tab.route"
-        ></PTabPanel>
-      </PTabView>
-      <router-view />
-    </app-container>
-    <download-progress />
-    <download-file-large />
+    <template v-if="project">
+      <app-container>
+        <app-section class="p-4">
+          <div class="flex flex-column row-gap-3">
+            <h2 class="headline-h2" data-cy="project-name">
+              <template v-if="showWorkspaceName"
+                ><router-link
+                  class="workspace-name-link"
+                  v-tooltip.top="'Open workspace detail'"
+                  :to="{
+                    name: 'adminWorkspace',
+                    params: { id: project.workspace_id }
+                  }"
+                >
+                  {{ project.workspace }}
+                </router-link>
+                / </template
+              >{{ project.name }}
+            </h2>
+            <dl
+              class="project-view-detail-list paragraph-p5 flex flex-column gap-3"
+            >
+              <div>
+                <dt class="paragraph-p6 opacity-80">Project ID</dt>
+                <dd class="font-semibold" data-cy="project-id">
+                  <copy-pill :value="project.id" label="Project ID" />
+                </dd>
+              </div>
+              <div>
+                <dt class="paragraph-p6 opacity-80">Version</dt>
+                <dd class="font-semibold" data-cy="project-version">
+                  {{ project.version }}
+                </dd>
+              </div>
+              <div>
+                <dt class="paragraph-p6 opacity-80">Created</dt>
+                <dd class="font-semibold" data-cy="project-created">
+                  {{ $filters.datetime(project.created) }}
+                </dd>
+              </div>
+              <div>
+                <dt class="paragraph-p6 opacity-80">Updated</dt>
+                <dd class="font-semibold" data-cy="project-updated">
+                  {{ $filters.datetime(project.updated) }}
+                </dd>
+              </div>
+              <div>
+                <dt class="paragraph-p6 opacity-80">Disk usage</dt>
+                <dd class="font-semibold" data-cy="project-disk-usage">
+                  {{ $filters.filesize(project.disk_usage, 'MB') }}
+                </dd>
+              </div>
+              <div v-if="project.removed_at">
+                <dt class="paragraph-p6 opacity-80">Removed</dt>
+                <dd class="font-semibold" data-cy="project-removed">
+                  {{ $filters.datetime(project.removed_at) }}
+                  <template v-if="project.removed_by">
+                    by {{ project.removed_by }}</template
+                  >
+                </dd>
+              </div>
+            </dl>
+          </div>
+        </app-section>
+      </app-container>
+      <project-settings-view />
+    </template>
   </admin-layout>
 </template>
 
 <script setup lang="ts">
-import {
-  AppSection,
-  AppContainer,
-  useProjectStore,
-  ProjectApi,
-  DownloadProgress,
-  DownloadFileLarge
-} from '@mergin/lib'
-import { computed, watch, defineProps } from 'vue'
+import { AppSection, AppContainer } from '@mergin/lib'
+import { computed, watch, watchEffect } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 
 import CopyPill from '@/common/components/CopyPill.vue'
-import { AdminRoutes } from '@/modules'
 import AdminLayout from '@/modules/admin/components/AdminLayout.vue'
-
-interface TabItem {
-  route: string
-  header?: string
-}
+import { getAdminTitle } from '@/modules/admin/routes'
+import { useAdminStore } from '@/modules/admin/store'
+import ProjectSettingsView from '@/modules/admin/views/ProjectSettingsView.vue'
 
 const route = useRoute()
 const router = useRouter()
-const projectStore = useProjectStore()
+const adminStore = useAdminStore()
 
-defineProps<{
-  projectName: string
-  namespace: string
-}>()
-
-const tabs = computed(() => {
-  const tabs: TabItem[] = [
-    {
-      route: AdminRoutes.ProjectTree,
-      header: 'Files'
-    },
-    {
-      route: AdminRoutes.ProjectHistory,
-      header: 'History'
-    },
-    {
-      route: AdminRoutes.ProjectSettings,
-      header: 'Settings'
-    }
-  ]
-  return tabs
-})
-
-const project = computed(() => projectStore.project)
-const routeProjectName = computed(() => route?.params?.projectName as string)
-const routeWorkspaceName = computed(() => route?.params?.namespace as string)
-const activeTabIndex = computed((): number => {
-  const index = tabs.value.findIndex((item) =>
-    route.matched.some((m) => m.name === item.route)
-  )
-  return index >= 0 ? index : 0
-})
+const project = computed(() => adminStore.project)
+const routeProjectId = computed(() => route?.params?.id as string)
 // TODO: prevent hardcoded route names from hasRoute checks
 const showWorkspaceName = computed(
   () => router.hasRoute('adminWorkspace') && project.value?.workspace_id
 )
 
-const fetchProject = (projectName: string, workspaceName: string) => {
-  projectStore.project = null
-  projectStore.fetchProject({
-    namespace: workspaceName,
-    projectName
-  })
-}
-
 watch(
-  [routeProjectName, routeWorkspaceName],
-  ([projectName, workspaceName]) => {
-    if (projectName && workspaceName) {
-      fetchProject(projectName, workspaceName)
+  routeProjectId,
+  (id) => {
+    if (id) {
+      adminStore.fetchProject({ projectId: id })
     }
   },
   { immediate: true }
 )
 
-/**
- * Handles clicking on a tab by index.
- *
- * @param index - The index of the clicked tab.
- */
-function tabClick(index: number) {
-  router.push({
-    name: tabs.value?.[index]?.route,
-    params: {
-      projectName: routeProjectName.value,
-      namespace: routeWorkspaceName.value
-    }
-  })
-}
+watchEffect(() => {
+  // project name is not in the route, title is set once project is fetched
+  if (project.value?.name) {
+    document.title = getAdminTitle(route, {
+      projectName: project.value.name
+    })?.[0]
+  }
+})
 
-function downloadArchive() {
-  const url = ProjectApi.constructDownloadProjectUrl(project.value?.id)
-  projectStore.downloadArchive({ url })
-}
-
+/** Project data (files, history, downloads) are available in dashboard, console and dashboard share session */
 function openDashboard() {
+  const baseUrl =
+    adminStore.consoleConfig?.mergin_base_url?.replace(/\/$/, '') ?? ''
   window.open(
-    `/projects/${project.value?.namespace}/${project.value?.name}`,
+    `${baseUrl}/projects/${project.value?.workspace}/${project.value?.name}`,
     '_blank'
   )
 }

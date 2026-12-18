@@ -17,7 +17,7 @@ from ..auth.app import (
     generate_unlock_token,
 )
 from ..auth.events import AuthEventType
-from ..auth.models import User
+from ..auth.models import ConsolePermissionLevel, User
 from ..sync.events import SyncEventType
 from ..sync.models import AccessRequest, Project, ProjectRole
 from . import DEFAULT_USER, test_project, test_workspace_id
@@ -156,45 +156,6 @@ def test_user_marked_for_deletion_by_user(client, audit_capture):
     assert e.actor_id == user.id
 
 
-def test_user_marked_for_deletion_by_admin(client, audit_capture):
-    user = add_user("admindelete", "pass123")
-
-    client.delete(f"/app/admin/user/{user.username}")
-
-    assert (
-        audit_capture.one(AuthEventType.USER_MARKED_FOR_DELETION).target_user_id
-        == user.id
-    )
-
-
-def test_user_deactivated(client, audit_capture):
-    user = add_user("todeactivate", "pass123")
-
-    client.patch(f"/app/admin/user/{user.username}", json={"active": False})
-
-    assert audit_capture.one(AuthEventType.USER_DEACTIVATED).target_user_id == user.id
-
-
-def test_user_restored(client, audit_capture):
-    user = add_user("torestore", "pass123")
-    user.active = False
-    db.session.commit()
-
-    client.patch(f"/app/admin/user/{user.username}", json={"active": True})
-
-    assert audit_capture.one(AuthEventType.USER_RESTORED).target_user_id == user.id
-
-
-def test_user_deleted(client, audit_capture):
-    user = add_user("todelete", "pass123")
-
-    client.delete(f"/app/admin/user/{user.username}")
-
-    e = audit_capture.one(AuthEventType.USER_DELETED)
-    assert e.target_user_id == user.id
-    assert e.metadata["target_email"] == "todelete@mergin.com"
-
-
 def test_user_locked(app, client, audit_capture):
     from mergin.auth.models import LoginHistory
 
@@ -232,25 +193,31 @@ def test_user_unlocked(app, client, audit_capture):
 
 
 def test_user_admin_panel_access_changed(audit_capture):
-    user = add_user("promoteme", "pass123")
-    db.session.refresh(user)
-    user.is_admin = True
-    db.session.commit()
-
+    user = add_user("promoteme", "pass123", console_permission="read")
     e = audit_capture.one(AuthEventType.USER_ADMIN_PANEL_ACCESS_CHANGED)
     assert e.target_user_id == user.id
     assert e.metadata["target_email"] == "promoteme@mergin.com"
-    assert e.metadata["old_is_admin"] is False
-    assert e.metadata["new_is_admin"] is True
+    assert e.metadata["old_permission"] is None
+    assert e.metadata["new_permission"] == "read"
 
-
-def test_user_admin_panel_access_changed_on_create(audit_capture):
-    user = add_user("newadmin", "pass123", is_admin=True)
-
+    audit_capture.events.clear()
+    user.console_permission.permission = ConsolePermissionLevel.WRITE
+    db.session.commit()
     e = audit_capture.one(AuthEventType.USER_ADMIN_PANEL_ACCESS_CHANGED)
-    assert e.target_user_id == user.id
-    assert e.metadata["target_email"] == "newadmin@mergin.com"
-    assert e.metadata["new_is_admin"] is True
+    assert e.metadata["old_permission"] == "read"
+    assert e.metadata["new_permission"] == "write"
+
+    audit_capture.events.clear()
+    db.session.delete(user.console_permission)
+    db.session.commit()
+    e = audit_capture.one(AuthEventType.USER_ADMIN_PANEL_ACCESS_CHANGED)
+    assert e.metadata["old_permission"] == "write"
+    assert e.metadata["new_permission"] is None
+
+
+def test_user_created_without_console_access(audit_capture):
+    add_user("newuser", "pass123")
+    assert not audit_capture.of_type(AuthEventType.USER_ADMIN_PANEL_ACCESS_CHANGED)
 
 
 # ---------------------------------------------------------------------------
@@ -365,21 +332,6 @@ def test_project_marked_for_deletion_via_v1_api(client, audit_capture):
         days=current_app.config["DELETED_PROJECT_EXPIRATION"]
     )
     assert abs((scheduled_at - expected_at).total_seconds()) < 30
-
-
-def test_project_restored(client, audit_capture):
-    project = Project.query.filter_by(
-        workspace_id=test_workspace_id, name=test_project
-    ).first()
-    client.post(f"/v2/projects/{project.id}/scheduleDelete")
-    audit_capture.events.clear()
-
-    client.post(f"/app/project/removed-project/restore/{project.id}")
-
-    assert (
-        audit_capture.one(SyncEventType.PROJECT_RESTORED).target_project_id
-        == project.id
-    )
 
 
 def test_project_deleted(client, audit_capture):

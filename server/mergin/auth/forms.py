@@ -147,7 +147,6 @@ class UserChangePasswordForm(UserPasswordForm):
 class UserForm(UpdateForm):
     """Form to update user private props"""
 
-    is_admin = BooleanField("Admin", [Optional()])
     active = BooleanField("Active", [Optional()])
 
 

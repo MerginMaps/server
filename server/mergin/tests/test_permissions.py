@@ -41,14 +41,27 @@ def test_project_permissions(client, monkeypatch):
     assert ProjectPermissions.Edit.check(project, owner)
     assert ProjectPermissions.All.check(project, owner)
 
-    # tests superuser -> has all of them
-    user = User.query.filter_by(username="mergin", is_admin=True).first()
+    # tests console writer -> has all of them as workspace admin (CE only)
+    user = User.query.filter_by(username="mergin").first()
+    assert user.can_write_console
     assert ProjectPermissions.Read.check(project, user)
     assert ProjectPermissions.Upload.check(project, user)
     assert ProjectPermissions.Delete.check(project, user)
     assert ProjectPermissions.Update.check(project, user)
-    assert ProjectPermissions.Edit.check(project, owner)
+    assert ProjectPermissions.Edit.check(project, user)
     assert ProjectPermissions.All.check(project, user)
+
+    # tests console reader -> has only read access
+    reader = add_user("console_reader", "pwd", console_permission="read")
+    assert ProjectPermissions.Read.check(project, reader)
+    assert not ProjectPermissions.Upload.check(project, reader)
+    assert not ProjectPermissions.Delete.check(project, reader)
+    assert not ProjectPermissions.Update.check(project, reader)
+    assert not ProjectPermissions.Edit.check(project, reader)
+    assert not ProjectPermissions.All.check(project, reader)
+    assert (
+        ProjectPermissions.get_user_project_role(project, reader) == ProjectRole.READER
+    )
 
     # tests another user in shared workspace -> by default no permissions
     user = add_user()
@@ -121,15 +134,16 @@ def test_project_permissions(client, monkeypatch):
     assert not ProjectPermissions.All.check(project, user)
     assert not ProjectPermissions.get_user_project_role(project, user)
 
-    # only super admin can still access it
-    user = User.query.filter_by(username="mergin", is_admin=True).first()
-    assert ProjectPermissions.Read.check(project, user)
-    assert ProjectPermissions.Upload.check(project, user)
-    assert ProjectPermissions.Delete.check(project, user)
-    assert ProjectPermissions.Update.check(project, user)
-    assert ProjectPermissions.All.check(project, user)
-    assert ProjectPermissions.Edit.check(project, user)
-    assert ProjectPermissions.get_user_project_role(project, user) == ProjectRole.OWNER
+    # console users have no access to it either in main app (it is managed in console only)
+    for user in User.query.filter(User.username.in_(["mergin", "console_reader"])):
+        assert user.has_console_access
+        assert not ProjectPermissions.Read.check(project, user)
+        assert not ProjectPermissions.Upload.check(project, user)
+        assert not ProjectPermissions.Delete.check(project, user)
+        assert not ProjectPermissions.Update.check(project, user)
+        assert not ProjectPermissions.All.check(project, user)
+        assert not ProjectPermissions.Edit.check(project, user)
+        assert not ProjectPermissions.get_user_project_role(project, user)
 
 
 def test_check_project_permissions(client):

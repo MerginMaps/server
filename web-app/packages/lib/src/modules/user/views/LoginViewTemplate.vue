@@ -97,6 +97,7 @@ SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-MerginMaps-Commercial
       </div>
 
       <router-link
+        v-if="passwordReset"
         class="text-color-forest title-t3 align-self-center"
         :to="{ name: 'login', params: { reset: 'reset' } }"
         >Forgot password?</router-link
@@ -131,6 +132,11 @@ export default {
     presetLogin: {
       type: String,
       default: null
+    },
+    /** offer password reset (not in admin console, users reset password in main app) */
+    passwordReset: {
+      type: Boolean,
+      default: true
     }
   },
   data() {
@@ -155,7 +161,7 @@ export default {
       return this.getErrorByComponentId(this.merginComponentUuid) ?? {}
     },
     forgotPassword() {
-      return this.$route.params.reset === 'reset'
+      return this.passwordReset && this.$route.params.reset === 'reset'
     }
   },
   beforeUnmount() {

@@ -300,6 +300,7 @@ class AdminProjectSchema(ma.SQLAlchemyAutoSchema):
     updated = DateTimeWithZ(attribute="Project.updated")
     removed_at = DateTimeWithZ(attribute="Project.removed_at")
     removed_by = fields.Method("_removed_by_user")
+    public = fields.Boolean(attribute="Project.public")
 
     def _removed_by_user(self, obj):
         if not obj.Project.removed_by:

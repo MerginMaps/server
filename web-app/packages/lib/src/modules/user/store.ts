@@ -60,9 +60,14 @@ export const useUserStore = defineStore('userModule', {
         state.loggedUser?.username != null
       )
     },
-    isSuperUser() {
+    /** User can read all workspaces and projects, it means user has access to admin console */
+    hasAppRead() {
       const instanceStore = useInstanceStore()
-      return this.isLoggedIn && instanceStore.initData?.superuser
+      return this.isLoggedIn && !!instanceStore.initData?.app_read
+    },
+    /** @deprecated use hasAppRead, console users have read-only access in main app */
+    isSuperUser() {
+      return this.hasAppRead
     },
     isGlobalWorkspaceAdmin() {
       return isAtLeastRole(

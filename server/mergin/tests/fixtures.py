@@ -17,12 +17,14 @@ from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
 from ..app import db, create_app
+from ..console.app import create_console_app
 from ..sync.models import Project, ProjectVersion
 from ..stats.app import register
 from ..stats.models import MerginInfo
-from . import test_project, test_workspace_id, test_project_dir, TMP_DIR
+from . import DEFAULT_USER, test_project, test_workspace_id, test_project_dir, TMP_DIR
 from .utils import (
     login_as_admin,
+    login_to_console,
     initialize,
     cleanup,
     file_info,
@@ -118,6 +120,38 @@ def client(app):
     client = app.test_client()
     login_as_admin(client)
     return client
+
+
+@pytest.fixture(scope="session")
+def session_console_app(session_app):
+    """Standalone console app sharing db with main app, tables are created by session_app"""
+    application = create_console_app()
+    application.config["SERVER_TYPE"] = "ce"
+    return application
+
+
+@pytest.fixture(scope="function")
+def console_app(app, session_console_app):
+    """Console app with testing objects created by main app fixture"""
+    old_sink = session_console_app.extensions["audit"]["sink"]
+    yield session_console_app
+    session_console_app.extensions["audit"]["sink"] = old_sink
+
+
+@pytest.fixture(scope="function")
+def console_client(console_app):
+    """Console tests client with signed-in console writer (default test user)"""
+    client = console_app.test_client()
+    login_to_console(client, *DEFAULT_USER)
+    return client
+
+
+@pytest.fixture(scope="function")
+def console_audit(console_app):
+    """Replace the console app's audit sink with an in-memory ListSink for the duration of the test."""
+    sink = ListSink()
+    console_app.extensions["audit"]["sink"] = sink
+    return sink
 
 
 @pytest.fixture(scope="function")

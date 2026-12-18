@@ -56,8 +56,8 @@ def test_maintenance_mode(client):
             .order_by(desc(LoginHistory.timestamp))
             .first()
         )
-        # no login history was created because server is in maintenance mode
-        assert not login_history
+        # sign in is allowed in maintenance mode and recorded to login history
+        assert login_history
 
         resp = client.post(
             "/v1/project/{}".format("mergin"),

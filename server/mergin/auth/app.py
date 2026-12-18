@@ -48,25 +48,8 @@ def register(app):
     register_listeners()
 
 
-_permissions = {}
-
-
-def register_permission(name, fn):
-    _permissions[name] = fn
-
-
-register_permission("admin", lambda user: user.is_admin)
-
-
-def auth_required(f=None, permissions=None):
-    if f is None:
-        if permissions:
-            permissions_fn = []
-            for name in permissions:
-                if name not in _permissions:
-                    raise KeyError("Unknown permission: {}".format(name))
-                permissions_fn.append(_permissions[name])
-        return functools.partial(auth_required, permissions=permissions_fn)
+def auth_required(f):
+    """Decorator for endpoints which require signed-in active user (session or bearer token)"""
 
     @functools.wraps(f)
     def wrapped_func(*args, **kwargs):
@@ -76,10 +59,6 @@ def auth_required(f=None, permissions=None):
             or not current_user.is_active
         ):
             return "Authentication information is missing or invalid.", 401
-        if permissions:
-            for check_permission in permissions:
-                if not check_permission(current_user):
-                    return "Permission denied.", 403
         return f(*args, **kwargs)
 
     return wrapped_func

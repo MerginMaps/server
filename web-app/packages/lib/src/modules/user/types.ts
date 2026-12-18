@@ -7,6 +7,7 @@ import { RouteRecordRaw } from 'vue-router'
 import { PaginatedRequestParams } from '@/common'
 import { WorkspaceRoleName } from '@/common/permission_utils'
 import { MerginComponentUuidPayload } from '@/modules/form/types'
+import { ConsolePermission } from '@/modules/instance/types'
 
 export interface LoginData {
   login: string
@@ -40,7 +41,7 @@ export interface UserResponse {
   active: boolean
   email: string
   id: number
-  is_admin: boolean
+  console_permission: ConsolePermission | null
   profile: UserProfileResponse
   username: string
   verified_email: boolean
@@ -68,6 +69,8 @@ export interface UserDetailResponse extends UserProfileResponse {
   registration_date: string
   workspaces: UserWorkspace[]
   can_edit_profile: boolean
+  /** user can read all workspaces and projects (has access to admin console) */
+  app_read?: boolean
 }
 
 export interface WorkspaceResponse extends UserWorkspace {

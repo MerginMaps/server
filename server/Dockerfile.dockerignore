@@ -6,6 +6,7 @@
 !gunicorn-logging.conf
 !entrypoint.sh
 !application.py
+!console.py
 !Pipfile
 !Pipfile.lock
 

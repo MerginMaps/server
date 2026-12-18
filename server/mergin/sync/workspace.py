@@ -73,10 +73,6 @@ class GlobalWorkspace(AbstractWorkspace):
 
     def user_has_permissions(self, user, permissions):
         role = self.get_user_role(user)
-        # mergin super-user has all permissions
-        if role is WorkspaceRole.OWNER:
-            return True
-
         if permissions == "guest":
             return role == WorkspaceRole.GUEST
         elif permissions == "read":
@@ -94,13 +90,14 @@ class GlobalWorkspace(AbstractWorkspace):
         return True
 
     def get_user_role(self, user) -> WorkspaceRole:
-        if user.is_admin:
-            return WorkspaceRole.OWNER
-        if Configuration.GLOBAL_ADMIN:
+        """Global role of user from server settings, raised to ADMIN for console writers
+        and to READER for console readers, as there are no per-user roles in global workspace.
+        """
+        if Configuration.GLOBAL_ADMIN or user.can_write_console:
             return WorkspaceRole.ADMIN
         if Configuration.GLOBAL_WRITE:
             return WorkspaceRole.WRITER
-        if Configuration.GLOBAL_READ:
+        if Configuration.GLOBAL_READ or user.has_console_access:
             return WorkspaceRole.READER
         return WorkspaceRole.GUEST
 
@@ -126,7 +123,7 @@ class GlobalWorkspace(AbstractWorkspace):
         ]
 
     def can_add_users(self, user: User) -> bool:
-        return user.is_admin
+        return self.get_user_role(user) >= WorkspaceRole.ADMIN
 
     def has_pending_invitation(self, email: str) -> bool:
         return False

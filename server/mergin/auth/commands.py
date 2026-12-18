@@ -21,9 +21,8 @@ def add_commands(app: Flask):
     @user.command()
     @click.argument("username", callback=normalize_input())
     @click.argument("password")
-    @click.option("--is-admin", is_flag=True)
     @click.option("--email", required=True, callback=normalize_input())
-    def create(username, password, is_admin, email):  # pylint: disable=W0612
+    def create(username, password, email):  # pylint: disable=W0612
         """Create user account"""
         user = User.query.filter(
             or_(
@@ -35,7 +34,7 @@ def add_commands(app: Flask):
             click.secho("ERROR: User already exists", fg="red", err=True)
             sys.exit(1)
 
-        user = User(username=username, passwd=password, is_admin=is_admin, email=email)
+        user = User(username=username, passwd=password, email=email)
         user.active = True
         db.session.info["audit_user_creation_source"] = "cli"
         db.session.add(user)

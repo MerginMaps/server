@@ -2,7 +2,7 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-MerginMaps-Commercial
 
-import { AdminModule } from '@mergin/admin-lib'
+import { AdminModule, useAdminStore } from '@mergin/admin-lib'
 import {
   DialogModule,
   FormModule,
@@ -12,9 +12,7 @@ import {
   moduleUtils,
   NotificationModule,
   ProjectModule,
-  UserModule,
-  useInstanceStore,
-  initCsrfToken
+  UserModule
 } from '@mergin/lib'
 
 import 'primevue/resources/primevue.min.css'
@@ -49,9 +47,8 @@ async function main() {
     httpService
   })
   // App initialization
-  const instanceStore = useInstanceStore(pinia)
-  const response = await instanceStore.initApp()
-  initCsrfToken(response)
+  // admin app talks to console API only
+  await useAdminStore(pinia).initConsole()
   createMerginApp().mount('#app')
 }
 
