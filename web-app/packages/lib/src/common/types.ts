@@ -13,19 +13,22 @@ export type RouteOverrides = Record<
   Partial<Omit<RouteRecordRaw, 'children'>>
 >
 
-export interface ModuleService {
+export type ApiEndpoints = Record<string, `/${string}`>
+
+export interface ModuleServices {
   httpService?: HttpService
   routerService?: Router
+  apiEndpoints?: ApiEndpoints
   [key: string]: unknown
 }
 
 export interface BaseModule {
   name: string
   _addRoutes?: (router, routeOverrides?: RouteOverrides) => void
-  init: (services: ModuleService, routeOverrides?: RouteOverrides) => void
+  init: (services: ModuleServices, routeOverrides?: RouteOverrides) => void
 }
 
-export interface Module extends BaseModule, ModuleService {}
+export interface Module extends BaseModule, ModuleServices {}
 
 export interface PaginatedGridOptions {
   sortBy: string

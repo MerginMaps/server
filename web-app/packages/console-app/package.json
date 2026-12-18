@@ -1,0 +1,33 @@
+{
+  "name": "@mergin/console-app",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vue-demi-switch 3 && vite --port 8081",
+    "preview": "vite preview --port 8081",
+    "build": "vue-demi-switch 3 && vite build",
+    "build:dev": "vue-demi-switch 3 && vite build --mode development",
+    "build:lib": "echo 'Not defined script'",
+    "build:lib:prod": "echo 'Not defined script'",
+    "build:lib:all": "yarn build:lib && yarn build:types",
+    "build:lib:all:prod": "yarn build:lib:prod",
+    "build:types": "echo 'Not defined script'",
+    "clean": "echo 'Nothing to clean.'",
+    "link:register": "echo '[@mergin/console-app] Nothing to register.'",
+    "link:unregister": "echo '[@mergin/console-app] Nothing to unregister.'",
+    "lint": "eslint . --ext .js,.vue,.ts"
+  },
+  "dependencies": {
+    "@tabler/icons-vue": "^3.56.0",
+    "@tailwindcss/vite": "^4",
+    "@vueuse/core": "~14.4.0",
+    "pinia": "^2.1.7",
+    "tailwindcss": "^4",
+    "vue": "3.5.12",
+    "vue-router": "^4.6"
+  },
+  "devDependencies": {
+    "@types/node": "^22"
+  }
+}

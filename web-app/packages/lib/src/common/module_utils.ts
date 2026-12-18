@@ -4,11 +4,11 @@
 
 import { RouteRecordRaw } from 'vue-router'
 
-import { Module, ModuleService, RouteOverrides } from '@/common/types'
+import { Module, ModuleServices, RouteOverrides } from '@/common/types'
 
 export const initializeAppModule = (
   module: Module,
-  services?: ModuleService,
+  services?: ModuleServices,
   routeOverrides?: RouteOverrides
 ) => {
   module.init(services, routeOverrides)
