@@ -6,6 +6,7 @@ import json
 import os
 from dataclasses import asdict
 from datetime import datetime, timezone
+from unittest.mock import patch
 
 import pytest
 import yaml
@@ -302,7 +303,8 @@ test_user_reg_data = [
 
 
 @pytest.mark.parametrize("email,pwd,expected", test_user_reg_data)
-def test_create_user(console_client, email, pwd, expected):
+@patch("mergin.celery.send_email_async.delay")
+def test_create_user(send_email_mock, console_client, email, pwd, expected):
     data = {"email": email, "password": pwd, "confirm": pwd}
     resp = console_client.post("/api/users", json=data)
     assert resp.status_code == expected
@@ -313,6 +315,11 @@ def test_create_user(console_client, email, pwd, expected):
         assert not user.verified_email  # awaits user confirmation
         assert not user.console_permission
         assert resp.json["console_permission"] is None
+        assert (
+            send_email_mock.call_args.kwargs["subject"] == "Invitation to Mergin Maps"
+        )
+        # the password chosen by the admin is never sent by email
+        assert pwd not in send_email_mock.call_args.kwargs["html"]
 
 
 def test_list_users(console_client):

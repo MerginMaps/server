@@ -188,7 +188,6 @@ def create_user():
         "email/user_created.html",
         confirm_url=f"confirm-email/{token}",
         user=user,
-        password=form.password.data,
     )
     send_email_async.delay(
         subject="Invitation to Mergin Maps",
