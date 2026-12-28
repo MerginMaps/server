@@ -53,6 +53,8 @@ class Configuration(object):
     MAIL_USE_SSL = config("MAIL_USE_SSL", default=False, cast=bool)
     MAIL_DEFAULT_SENDER = config("MAIL_DEFAULT_SENDER")
     MAIL_BCC = config("MAIL_BCC", default=None)
+    # comma separated list of domains (including their subdomains) we never send emails to
+    MAIL_BLOCKED_DOMAINS = config("MAIL_BLOCKED_DOMAINS", default="", cast=Csv())
     MAIL_USERNAME = config("MAIL_USERNAME", default=None)
     MAIL_PASSWORD = config("MAIL_PASSWORD", default=None)
     MAIL_DEBUG = config("MAIL_SUPPRESS_SEND", default=False, cast=bool)
