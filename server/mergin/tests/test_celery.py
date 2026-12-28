@@ -83,6 +83,46 @@ def test_send_email(app, monkeypatch):
     assert "No recipients have been added" in task.traceback
 
 
+def test_send_email_blocked_domains(app, monkeypatch):
+    """Test emails are not sent to blocked domains, without failing the task."""
+    monkeypatch.setattr(
+        Configuration, "MAIL_BLOCKED_DOMAINS", ["Blocked.com", "@other.org"]
+    )
+    # BCC must not be sent either
+    monkeypatch.setattr(Configuration, "MERGIN_TESTING", False)
+
+    def send(*recipients):
+        with Mail().record_messages() as outbox:
+            task = send_email_async.s(
+                subject="test",
+                html="test",
+                recipients=list(recipients),
+                sender="no_reply@cloudmergin.com",
+            ).apply()
+        assert task.status == "SUCCESS"
+        return [m.recipients for m in outbox]
+
+    for address in (
+        "foo@blocked.com",
+        "foo@BLOCKED.com",
+        "foo@sub.blocked.com",
+        "Foo <foo@blocked.com>",
+        "foo@other.org",
+    ):
+        assert send(address) == []
+
+    # similar domains are not affected
+    for address in ("foo@notblocked.com", "foo@blocked.com.au", "blocked.com@bar.com"):
+        assert send(address) == [[address]]
+
+    # only blocked recipients are left out
+    assert send("foo@blocked.com", "foo@bar.com") == [["foo@bar.com"]]
+
+    # nothing is blocked by default
+    monkeypatch.setattr(Configuration, "MAIL_BLOCKED_DOMAINS", [])
+    assert send("foo@blocked.com") == [["foo@blocked.com"]]
+
+
 @patch("mergin.celery.send_email_async.apply_async")
 def test_send_email_from_flask(send_email_mock, client):
     """Test correct data are passed to celery task which is called from endpoint."""
